@@ -7,6 +7,8 @@ Usage (from the repository root):
     python scanner/run_scan.py --top 20
     python scanner/run_scan.py --tos-csv chain.csv --underlying IWM --price 220.15
     python scanner/run_scan.py --context simulated
+    python scanner/run_scan.py --event-filter csv:event_filter/data/us_macro_events.csv
+    python scanner/run_scan.py --event-filter simulated
 
 Without --tos-csv the script uses SyntheticChainProvider and prints a banner
 stating that the data is synthetic and the output is not trade advice.
@@ -26,6 +28,15 @@ ROOT = Path(__file__).resolve().parents[1]
 # does not shadow the scanner package.
 sys.path = [str(ROOT)] + [p for p in sys.path if p and Path(p).resolve() != ROOT / "scanner"]
 
+from event_filter import (  # noqa: E402
+    SIMULATED_EVENTS_BANNER,
+    CsvEventProvider,
+    EventFilter,
+    EventFilterConfig,
+    SimulatedEventProvider,
+    candidate_window,
+    filter_candidates,
+)
 from market_context import (  # noqa: E402
     SIMULATED_CONTEXT_BANNER,
     SimulatedMarketContextProvider,
@@ -56,7 +67,41 @@ def main() -> None:
     )
     parser.add_argument("--context-seed", type=int, default=20261230,
                         help="seed for --context simulated")
+    parser.add_argument(
+        "--event-filter", default=None, metavar="simulated|csv:PATH",
+        help="classify candidates as AVERAGE or SPECIAL by scheduled events and keep "
+             "only AVERAGE (strict default: any high-impact event in the window from "
+             "the scan date to expiration makes a candidate SPECIAL)",
+    )
+    parser.add_argument(
+        "--event-policy", choices=("strict", "fomc-earnings"), default="strict",
+        help="strict: every high-impact event makes a candidate SPECIAL; "
+             "fomc-earnings: only FOMC and single-stock earnings do, CPI/NFP warn",
+    )
+    parser.add_argument(
+        "--event-horizon", choices=("full", "entry"), default="full",
+        help="full: check entry..expiration; entry: check only the entry neighborhood",
+    )
+    parser.add_argument(
+        "--event-entry-days", type=int, default=5,
+        help="calendar days after entry checked with --event-horizon entry (default 5)",
+    )
+    parser.add_argument("--event-buffer-before", type=int, default=0,
+                        help="calendar days before entry added to the window")
+    parser.add_argument("--event-buffer-after", type=int, default=0,
+                        help="calendar days after expiration added to the window")
     args = parser.parse_args()
+
+    if args.event_filter is not None and not (
+        args.event_filter == "simulated" or args.event_filter.startswith("csv:")
+    ):
+        parser.error("--event-filter must be 'simulated' or 'csv:PATH'")
+    if args.tos_csv and args.event_filter == "simulated":
+        parser.error(
+            "refusing --event-filter simulated together with --tos-csv: artificial event "
+            "dates must not filter a scan of a real ThinkorSwim chain. Use "
+            "--event-filter csv:PATH with real event dates."
+        )
 
     if args.tos_csv and args.context == "simulated":
         parser.error(
@@ -85,8 +130,33 @@ def main() -> None:
 
     candidates = scan(provider, cfg, context)
 
+    event_provider = None
+    event_filter = None
+    rejected_events: list = []
+    if args.event_filter is not None:
+        if args.event_filter == "simulated":
+            tickers = sorted({c.underlying for c in candidates})
+            event_provider = SimulatedEventProvider(tickers=tickers)
+        else:
+            event_provider = CsvEventProvider(args.event_filter[4:])
+        if args.tos_csv and event_provider.is_simulated:
+            parser.error(
+                "refusing a simulated event calendar together with --tos-csv: artificial "
+                "event dates must not filter a scan of a real ThinkorSwim chain."
+            )
+        buffers = dict(buffer_before_days=args.event_buffer_before,
+                       buffer_after_days=args.event_buffer_after,
+                       horizon=args.event_horizon,
+                       entry_window_days=args.event_entry_days)
+        policy = (EventFilterConfig(**buffers) if args.event_policy == "strict"
+                  else EventFilterConfig.fomc_earnings_only(**buffers))
+        event_filter = EventFilter(event_provider.events(), policy)
+        candidates, rejected_events = filter_candidates(candidates, provider.as_of, event_filter)
+
     if provider.is_synthetic:
         print(SYNTHETIC_BANNER)
+    if event_provider is not None and event_provider.is_simulated:
+        print(SIMULATED_EVENTS_BANNER)
     if snapshot is not None and snapshot.is_simulated:
         print(SIMULATED_CONTEXT_BANNER)
     print(
@@ -111,7 +181,16 @@ def main() -> None:
         f"Sizing: round({cfg.target_total_risk:.0f} / max risk per spread), clamped to "
         f"{cfg.min_contracts}-{cfg.max_contracts} contracts. Market context: {context_note}."
     )
-    print(f"Candidates passing all filters: {len(candidates)}\n")
+    if event_filter is None:
+        print(f"Candidates passing all filters: {len(candidates)}\n")
+    else:
+        print(
+            f"Candidates passing all filters: {len(candidates) + len(rejected_events)}; "
+            f"AVERAGE after event filter: {len(candidates)}\n"
+        )
+    if event_filter is not None:
+        print(format_event_filter(event_filter, event_provider, rejected_events,
+                                  len(candidates), provider.as_of, candidates))
     print(format_table(candidates, args.top))
     print(
         "\nCredit = net credit per spread on the chosen basis; MidCr = short mid - long mid; "
@@ -126,6 +205,44 @@ def main() -> None:
     if snapshot is not None and snapshot.is_simulated:
         print()
         print(SIMULATED_CONTEXT_BANNER)
+    if event_provider is not None and event_provider.is_simulated:
+        print()
+        print(SIMULATED_EVENTS_BANNER)
+
+
+def format_event_filter(event_filter, event_provider, rejected, kept_count, as_of, kept) -> str:
+    cfg = event_filter.config
+    major = "every event at/above min impact" if cfg.block_types is None else "/".join(cfg.block_types)
+    horizon = ("entry..expiration" if cfg.horizon == "full"
+               else f"entry neighborhood (entry..entry+{cfg.entry_window_days} days)")
+    total = len(rejected) + kept_count
+    lines = [
+        f"EVENT FILTER ({event_provider.source}{', SIMULATED' if event_provider.is_simulated else ''}), "
+        f"scan date {as_of.isoformat()}: SPECIAL if {major} in {horizon}; "
+        f"warns {'/'.join(cfg.warn_types) or 'none'}; min impact {cfg.min_impact}; "
+        f"buffers -{cfg.buffer_before_days}/+{cfg.buffer_after_days} days",
+        f"   AVERAGE: {kept_count} of {total}; SPECIAL: {len(rejected)} of {total} "
+        "(excluded here; the special-day path is future work).",
+    ]
+    for c, chk in rejected[:10]:
+        w = candidate_window(c, as_of)
+        lines.append(f"   SPECIAL {w.label}: " + "; ".join(e.label() for e in chk.blocking_events))
+    if len(rejected) > 10:
+        lines.append(f"   ... {len(rejected) - 10} more SPECIAL")
+    warned = 0
+    for c in kept:
+        chk = event_filter.check(candidate_window(c, as_of))
+        warned += bool(chk.warnings)
+    if cfg.warn_types:
+        lines.append(f"   Kept candidates with a warning event in the window: {warned}")
+    expirations = sorted({c.expiration for c in kept} | {c.expiration for c, _ in rejected})
+    latest, nxt = event_filter.latest_end_before_next_event(as_of, None, expirations)
+    if nxt is not None:
+        lines.append(
+            f"   Next blocking market-wide event: {nxt.label()}; latest listed expiration "
+            f"before it: {latest.isoformat() if latest else 'none'}"
+        )
+    return "\n".join(lines) + "\n"
 
 
 if __name__ == "__main__":

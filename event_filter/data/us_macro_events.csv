@@ -1,0 +1,204 @@
+date,type,impact,ticker,source,is_simulated,name,retrieved
+2021-08-06,NFP,high,,https://www.bls.gov/schedule/2021/home.htm,false,Employment Situation for July 2021,2026-12-30
+2021-08-11,CPI,high,,https://www.bls.gov/schedule/2021/home.htm,false,Consumer Price Index for July 2021,2026-12-30
+2021-09-03,NFP,high,,https://www.bls.gov/schedule/2021/home.htm,false,Employment Situation for August 2021,2026-12-30
+2021-09-14,CPI,high,,https://www.bls.gov/schedule/2021/home.htm,false,Consumer Price Index for August 2021,2026-12-30
+2021-09-22,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2021-10-08,NFP,high,,https://www.bls.gov/schedule/2021/home.htm,false,Employment Situation for September 2021,2026-12-30
+2021-10-13,CPI,high,,https://www.bls.gov/schedule/2021/home.htm,false,Consumer Price Index for September 2021,2026-12-30
+2021-11-03,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2021-11-05,NFP,high,,https://www.bls.gov/schedule/2021/home.htm,false,Employment Situation for October 2021,2026-12-30
+2021-11-10,CPI,high,,https://www.bls.gov/schedule/2021/home.htm,false,Consumer Price Index for October 2021,2026-12-30
+2021-12-03,NFP,high,,https://www.bls.gov/schedule/2021/home.htm,false,Employment Situation for November 2021,2026-12-30
+2021-12-10,CPI,high,,https://www.bls.gov/schedule/2021/home.htm,false,Consumer Price Index for November 2021,2026-12-30
+2021-12-15,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2022-01-07,NFP,high,,https://www.bls.gov/schedule/2022/home.htm,false,Employment Situation for December 2021,2026-12-30
+2022-01-12,CPI,high,,https://www.bls.gov/schedule/2022/home.htm,false,Consumer Price Index for December 2021,2026-12-30
+2022-01-26,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2022-02-04,NFP,high,,https://www.bls.gov/schedule/2022/home.htm,false,Employment Situation for January 2022,2026-12-30
+2022-02-10,CPI,high,,https://www.bls.gov/schedule/2022/home.htm,false,Consumer Price Index for January 2022,2026-12-30
+2022-03-04,NFP,high,,https://www.bls.gov/schedule/2022/home.htm,false,Employment Situation for February 2022,2026-12-30
+2022-03-10,CPI,high,,https://www.bls.gov/schedule/2022/home.htm,false,Consumer Price Index for February 2022,2026-12-30
+2022-03-16,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2022-04-01,NFP,high,,https://www.bls.gov/schedule/2022/home.htm,false,Employment Situation for March 2022,2026-12-30
+2022-04-12,CPI,high,,https://www.bls.gov/schedule/2022/home.htm,false,Consumer Price Index for March 2022,2026-12-30
+2022-05-04,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2022-05-06,NFP,high,,https://www.bls.gov/schedule/2022/home.htm,false,Employment Situation for April 2022,2026-12-30
+2022-05-11,CPI,high,,https://www.bls.gov/schedule/2022/home.htm,false,Consumer Price Index for April 2022,2026-12-30
+2022-06-03,NFP,high,,https://www.bls.gov/schedule/2022/home.htm,false,Employment Situation for May 2022,2026-12-30
+2022-06-10,CPI,high,,https://www.bls.gov/schedule/2022/home.htm,false,Consumer Price Index for May 2022,2026-12-30
+2022-06-15,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2022-07-08,NFP,high,,https://www.bls.gov/schedule/2022/home.htm,false,Employment Situation for June 2022,2026-12-30
+2022-07-13,CPI,high,,https://www.bls.gov/schedule/2022/home.htm,false,Consumer Price Index for June 2022,2026-12-30
+2022-07-27,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2022-08-05,NFP,high,,https://www.bls.gov/schedule/2022/home.htm,false,Employment Situation for July 2022,2026-12-30
+2022-08-10,CPI,high,,https://www.bls.gov/schedule/2022/home.htm,false,Consumer Price Index for July 2022,2026-12-30
+2022-09-02,NFP,high,,https://www.bls.gov/schedule/2022/home.htm,false,Employment Situation for August 2022,2026-12-30
+2022-09-13,CPI,high,,https://www.bls.gov/schedule/2022/home.htm,false,Consumer Price Index for August 2022,2026-12-30
+2022-09-21,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2022-10-07,NFP,high,,https://www.bls.gov/schedule/2022/home.htm,false,Employment Situation for September 2022,2026-12-30
+2022-10-13,CPI,high,,https://www.bls.gov/schedule/2022/home.htm,false,Consumer Price Index for September 2022,2026-12-30
+2022-11-02,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2022-11-04,NFP,high,,https://www.bls.gov/schedule/2022/home.htm,false,Employment Situation for October 2022,2026-12-30
+2022-11-10,CPI,high,,https://www.bls.gov/schedule/2022/home.htm,false,Consumer Price Index for October 2022,2026-12-30
+2022-12-02,NFP,high,,https://www.bls.gov/schedule/2022/home.htm,false,Employment Situation for November 2022,2026-12-30
+2022-12-13,CPI,high,,https://www.bls.gov/schedule/2022/home.htm,false,Consumer Price Index for November 2022,2026-12-30
+2022-12-14,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2023-01-06,NFP,high,,https://www.bls.gov/schedule/2023/home.htm,false,Employment Situation for December 2022,2026-12-30
+2023-01-12,CPI,high,,https://www.bls.gov/schedule/2023/home.htm,false,Consumer Price Index for December 2022,2026-12-30
+2023-02-01,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2023-02-03,NFP,high,,https://www.bls.gov/schedule/2023/home.htm,false,Employment Situation for January 2023,2026-12-30
+2023-02-14,CPI,high,,https://www.bls.gov/schedule/2023/home.htm,false,Consumer Price Index for January 2023,2026-12-30
+2023-03-10,NFP,high,,https://www.bls.gov/schedule/2023/home.htm,false,Employment Situation for February 2023,2026-12-30
+2023-03-14,CPI,high,,https://www.bls.gov/schedule/2023/home.htm,false,Consumer Price Index for February 2023,2026-12-30
+2023-03-22,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2023-04-07,NFP,high,,https://www.bls.gov/schedule/2023/home.htm,false,Employment Situation for March 2023,2026-12-30
+2023-04-12,CPI,high,,https://www.bls.gov/schedule/2023/home.htm,false,Consumer Price Index for March 2023,2026-12-30
+2023-05-03,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2023-05-05,NFP,high,,https://www.bls.gov/schedule/2023/home.htm,false,Employment Situation for April 2023,2026-12-30
+2023-05-10,CPI,high,,https://www.bls.gov/schedule/2023/home.htm,false,Consumer Price Index for April 2023,2026-12-30
+2023-06-02,NFP,high,,https://www.bls.gov/schedule/2023/home.htm,false,Employment Situation for May 2023,2026-12-30
+2023-06-13,CPI,high,,https://www.bls.gov/schedule/2023/home.htm,false,Consumer Price Index for May 2023,2026-12-30
+2023-06-14,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2023-07-07,NFP,high,,https://www.bls.gov/schedule/2023/home.htm,false,Employment Situation for June 2023,2026-12-30
+2023-07-12,CPI,high,,https://www.bls.gov/schedule/2023/home.htm,false,Consumer Price Index for June 2023,2026-12-30
+2023-07-26,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2023-08-04,NFP,high,,https://www.bls.gov/schedule/2023/home.htm,false,Employment Situation for July 2023,2026-12-30
+2023-08-10,CPI,high,,https://www.bls.gov/schedule/2023/home.htm,false,Consumer Price Index for July 2023,2026-12-30
+2023-09-01,NFP,high,,https://www.bls.gov/schedule/2023/home.htm,false,Employment Situation for August 2023,2026-12-30
+2023-09-13,CPI,high,,https://www.bls.gov/schedule/2023/home.htm,false,Consumer Price Index for August 2023,2026-12-30
+2023-09-20,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2023-10-06,NFP,high,,https://www.bls.gov/schedule/2023/home.htm,false,Employment Situation for September 2023,2026-12-30
+2023-10-12,CPI,high,,https://www.bls.gov/schedule/2023/home.htm,false,Consumer Price Index for September 2023,2026-12-30
+2023-11-01,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2023-11-03,NFP,high,,https://www.bls.gov/schedule/2023/home.htm,false,Employment Situation for October 2023,2026-12-30
+2023-11-14,CPI,high,,https://www.bls.gov/schedule/2023/home.htm,false,Consumer Price Index for October 2023,2026-12-30
+2023-12-08,NFP,high,,https://www.bls.gov/schedule/2023/home.htm,false,Employment Situation for November 2023,2026-12-30
+2023-12-12,CPI,high,,https://www.bls.gov/schedule/2023/home.htm,false,Consumer Price Index for November 2023,2026-12-30
+2023-12-13,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2024-01-05,NFP,high,,https://www.bls.gov/schedule/2024/home.htm,false,Employment Situation for December 2023,2026-12-30
+2024-01-11,CPI,high,,https://www.bls.gov/schedule/2024/home.htm,false,Consumer Price Index for December 2023,2026-12-30
+2024-01-31,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2024-02-02,NFP,high,,https://www.bls.gov/schedule/2024/home.htm,false,Employment Situation for January 2024,2026-12-30
+2024-02-13,CPI,high,,https://www.bls.gov/schedule/2024/home.htm,false,Consumer Price Index for January 2024,2026-12-30
+2024-03-08,NFP,high,,https://www.bls.gov/schedule/2024/home.htm,false,Employment Situation for February 2024,2026-12-30
+2024-03-12,CPI,high,,https://www.bls.gov/schedule/2024/home.htm,false,Consumer Price Index for February 2024,2026-12-30
+2024-03-20,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2024-04-05,NFP,high,,https://www.bls.gov/schedule/2024/home.htm,false,Employment Situation for March 2024,2026-12-30
+2024-04-10,CPI,high,,https://www.bls.gov/schedule/2024/home.htm,false,Consumer Price Index for March 2024,2026-12-30
+2024-05-01,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2024-05-03,NFP,high,,https://www.bls.gov/schedule/2024/home.htm,false,Employment Situation for April 2024,2026-12-30
+2024-05-15,CPI,high,,https://www.bls.gov/schedule/2024/home.htm,false,Consumer Price Index for April 2024,2026-12-30
+2024-06-07,NFP,high,,https://www.bls.gov/schedule/2024/home.htm,false,Employment Situation for May 2024,2026-12-30
+2024-06-12,CPI,high,,https://www.bls.gov/schedule/2024/home.htm,false,Consumer Price Index for May 2024,2026-12-30
+2024-06-12,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2024-07-05,NFP,high,,https://www.bls.gov/schedule/2024/home.htm,false,Employment Situation for June 2024,2026-12-30
+2024-07-11,CPI,high,,https://www.bls.gov/schedule/2024/home.htm,false,Consumer Price Index for June 2024,2026-12-30
+2024-07-31,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2024-08-02,NFP,high,,https://www.bls.gov/schedule/2024/home.htm,false,Employment Situation for July 2024,2026-12-30
+2024-08-14,CPI,high,,https://www.bls.gov/schedule/2024/home.htm,false,Consumer Price Index for July 2024,2026-12-30
+2024-09-06,NFP,high,,https://www.bls.gov/schedule/2024/home.htm,false,Employment Situation for August 2024,2026-12-30
+2024-09-11,CPI,high,,https://www.bls.gov/schedule/2024/home.htm,false,Consumer Price Index for August 2024,2026-12-30
+2024-09-18,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2024-10-04,NFP,high,,https://www.bls.gov/schedule/2024/home.htm,false,Employment Situation for September 2024,2026-12-30
+2024-10-10,CPI,high,,https://www.bls.gov/schedule/2024/home.htm,false,Consumer Price Index for September 2024,2026-12-30
+2024-11-01,NFP,high,,https://www.bls.gov/schedule/2024/home.htm,false,Employment Situation for October 2024,2026-12-30
+2024-11-07,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2024-11-13,CPI,high,,https://www.bls.gov/schedule/2024/home.htm,false,Consumer Price Index for October 2024,2026-12-30
+2024-12-06,NFP,high,,https://www.bls.gov/schedule/2024/home.htm,false,Employment Situation for November 2024,2026-12-30
+2024-12-11,CPI,high,,https://www.bls.gov/schedule/2024/home.htm,false,Consumer Price Index for November 2024,2026-12-30
+2024-12-18,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2025-01-10,NFP,high,,https://www.bls.gov/schedule/2025/home.htm,false,Employment Situation for December 2024,2026-12-30
+2025-01-15,CPI,high,,https://www.bls.gov/schedule/2025/home.htm,false,Consumer Price Index for December 2024,2026-12-30
+2025-01-29,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2025-02-07,NFP,high,,https://www.bls.gov/schedule/2025/home.htm,false,Employment Situation for January 2025,2026-12-30
+2025-02-12,CPI,high,,https://www.bls.gov/schedule/2025/home.htm,false,Consumer Price Index for January 2025,2026-12-30
+2025-03-07,NFP,high,,https://www.bls.gov/schedule/2025/home.htm,false,Employment Situation for February 2025,2026-12-30
+2025-03-12,CPI,high,,https://www.bls.gov/schedule/2025/home.htm,false,Consumer Price Index for February 2025,2026-12-30
+2025-03-19,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2025-04-04,NFP,high,,https://www.bls.gov/schedule/2025/home.htm,false,Employment Situation for March 2025,2026-12-30
+2025-04-10,CPI,high,,https://www.bls.gov/schedule/2025/home.htm,false,Consumer Price Index for March 2025,2026-12-30
+2025-05-02,NFP,high,,https://www.bls.gov/schedule/2025/home.htm,false,Employment Situation for April 2025,2026-12-30
+2025-05-07,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2025-05-13,CPI,high,,https://www.bls.gov/schedule/2025/home.htm,false,Consumer Price Index for April 2025,2026-12-30
+2025-06-06,NFP,high,,https://www.bls.gov/schedule/2025/home.htm,false,Employment Situation for May 2025,2026-12-30
+2025-06-11,CPI,high,,https://www.bls.gov/schedule/2025/home.htm,false,Consumer Price Index for May 2025,2026-12-30
+2025-06-18,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2025-07-03,NFP,high,,https://www.bls.gov/schedule/2025/home.htm,false,Employment Situation for June 2025,2026-12-30
+2025-07-15,CPI,high,,https://www.bls.gov/schedule/2025/home.htm,false,Consumer Price Index for June 2025,2026-12-30
+2025-07-30,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2025-08-01,NFP,high,,https://www.bls.gov/schedule/2025/home.htm,false,Employment Situation for July 2025,2026-12-30
+2025-08-12,CPI,high,,https://www.bls.gov/schedule/2025/home.htm,false,Consumer Price Index for July 2025,2026-12-30
+2025-09-05,NFP,high,,https://www.bls.gov/schedule/2025/home.htm,false,Employment Situation for August 2025,2026-12-30
+2025-09-11,CPI,high,,https://www.bls.gov/schedule/2025/home.htm,false,Consumer Price Index for August 2025,2026-12-30
+2025-09-17,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2025-10-24,CPI,high,,https://www.bls.gov/schedule/2025/home.htm,false,Consumer Price Index for September 2025,2026-12-30
+2025-10-29,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2025-11-20,NFP,high,,https://www.bls.gov/schedule/2025/home.htm,false,Employment Situation for September 2025,2026-12-30
+2025-12-10,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2025-12-16,NFP,high,,https://www.bls.gov/schedule/2025/home.htm,false,Employment Situation for November 2025,2026-12-30
+2025-12-18,CPI,high,,https://www.bls.gov/schedule/2025/home.htm,false,Consumer Price Index for November 2025,2026-12-30
+2026-01-09,NFP,high,,https://www.bls.gov/schedule/2026/home.htm,false,Employment Situation for December 2025,2026-12-30
+2026-01-13,CPI,high,,https://www.bls.gov/schedule/2026/home.htm,false,Consumer Price Index for December 2025,2026-12-30
+2026-01-28,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2026-02-11,NFP,high,,https://www.bls.gov/schedule/2026/home.htm,false,Employment Situation for January 2026,2026-12-30
+2026-02-13,CPI,high,,https://www.bls.gov/schedule/2026/home.htm,false,Consumer Price Index for January 2026,2026-12-30
+2026-03-06,NFP,high,,https://www.bls.gov/schedule/2026/home.htm,false,Employment Situation for February 2026,2026-12-30
+2026-03-11,CPI,high,,https://www.bls.gov/schedule/2026/home.htm,false,Consumer Price Index for February 2026,2026-12-30
+2026-03-18,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2026-04-03,NFP,high,,https://www.bls.gov/schedule/2026/home.htm,false,Employment Situation for March 2026,2026-12-30
+2026-04-10,CPI,high,,https://www.bls.gov/schedule/2026/home.htm,false,Consumer Price Index for March 2026,2026-12-30
+2026-04-29,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2026-05-08,NFP,high,,https://www.bls.gov/schedule/2026/home.htm,false,Employment Situation for April 2026,2026-12-30
+2026-05-12,CPI,high,,https://www.bls.gov/schedule/2026/home.htm,false,Consumer Price Index for April 2026,2026-12-30
+2026-06-05,NFP,high,,https://www.bls.gov/schedule/2026/home.htm,false,Employment Situation for May 2026,2026-12-30
+2026-06-10,CPI,high,,https://www.bls.gov/schedule/2026/home.htm,false,Consumer Price Index for May 2026,2026-12-30
+2026-06-17,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2026-07-02,NFP,high,,https://www.bls.gov/schedule/2026/home.htm,false,Employment Situation for June 2026,2026-12-30
+2026-07-14,CPI,high,,https://www.bls.gov/schedule/2026/home.htm,false,Consumer Price Index for June 2026,2026-12-30
+2026-07-29,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2026-08-07,NFP,high,,https://www.bls.gov/schedule/2026/home.htm,false,Employment Situation for July 2026,2026-12-30
+2026-08-12,CPI,high,,https://www.bls.gov/schedule/2026/home.htm,false,Consumer Price Index for July 2026,2026-12-30
+2026-09-04,NFP,high,,https://www.bls.gov/schedule/2026/home.htm,false,Employment Situation for August 2026,2026-12-30
+2026-09-11,CPI,high,,https://www.bls.gov/schedule/2026/home.htm,false,Consumer Price Index for August 2026,2026-12-30
+2026-09-16,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2026-10-02,NFP,high,,https://www.bls.gov/schedule/2026/home.htm,false,Employment Situation for September 2026,2026-12-30
+2026-10-14,CPI,high,,https://www.bls.gov/schedule/2026/home.htm,false,Consumer Price Index for September 2026,2026-12-30
+2026-10-28,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2026-11-06,NFP,high,,https://www.bls.gov/schedule/2026/home.htm,false,Employment Situation for October 2026,2026-12-30
+2026-11-10,CPI,high,,https://www.bls.gov/schedule/2026/home.htm,false,Consumer Price Index for October 2026,2026-12-30
+2026-12-04,NFP,high,,https://www.bls.gov/schedule/2026/home.htm,false,Employment Situation for November 2026,2026-12-30
+2026-12-09,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2026-12-10,CPI,high,,https://www.bls.gov/schedule/2026/home.htm,false,Consumer Price Index for November 2026,2026-12-30
+2027-01-08,NFP,high,,https://www.bls.gov/schedule/2027/home.htm,false,Employment Situation for December 2026,2026-12-30
+2027-01-13,CPI,high,,https://www.bls.gov/schedule/2027/home.htm,false,Consumer Price Index for December 2026,2026-12-30
+2027-01-27,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2027-02-05,NFP,high,,https://www.bls.gov/schedule/2027/home.htm,false,Employment Situation for January 2027,2026-12-30
+2027-02-11,CPI,high,,https://www.bls.gov/schedule/2027/home.htm,false,Consumer Price Index for January 2027,2026-12-30
+2027-03-05,NFP,high,,https://www.bls.gov/schedule/2027/home.htm,false,Employment Situation for February 2027,2026-12-30
+2027-03-10,CPI,high,,https://www.bls.gov/schedule/2027/home.htm,false,Consumer Price Index for February 2027,2026-12-30
+2027-03-17,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2027-04-02,NFP,high,,https://www.bls.gov/schedule/2027/home.htm,false,Employment Situation for March 2027,2026-12-30
+2027-04-13,CPI,high,,https://www.bls.gov/schedule/2027/home.htm,false,Consumer Price Index for March 2027,2026-12-30
+2027-04-28,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2027-05-07,NFP,high,,https://www.bls.gov/schedule/2027/home.htm,false,Employment Situation for April 2027,2026-12-30
+2027-05-12,CPI,high,,https://www.bls.gov/schedule/2027/home.htm,false,Consumer Price Index for April 2027,2026-12-30
+2027-06-04,NFP,high,,https://www.bls.gov/schedule/2027/home.htm,false,Employment Situation for May 2027,2026-12-30
+2027-06-09,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2027-06-10,CPI,high,,https://www.bls.gov/schedule/2027/home.htm,false,Consumer Price Index for May 2027,2026-12-30
+2027-07-02,NFP,high,,https://www.bls.gov/schedule/2027/home.htm,false,Employment Situation for June 2027,2026-12-30
+2027-07-14,CPI,high,,https://www.bls.gov/schedule/2027/home.htm,false,Consumer Price Index for June 2027,2026-12-30
+2027-07-28,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2027-08-06,NFP,high,,https://www.bls.gov/schedule/2027/home.htm,false,Employment Situation for July 2027,2026-12-30
+2027-08-11,CPI,high,,https://www.bls.gov/schedule/2027/home.htm,false,Consumer Price Index for July 2027,2026-12-30
+2027-09-03,NFP,high,,https://www.bls.gov/schedule/2027/home.htm,false,Employment Situation for August 2027,2026-12-30
+2027-09-14,CPI,high,,https://www.bls.gov/schedule/2027/home.htm,false,Consumer Price Index for August 2027,2026-12-30
+2027-09-15,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2027-10-08,NFP,high,,https://www.bls.gov/schedule/2027/home.htm,false,Employment Situation for September 2027,2026-12-30
+2027-10-14,CPI,high,,https://www.bls.gov/schedule/2027/home.htm,false,Consumer Price Index for September 2027,2026-12-30
+2027-10-27,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2027-11-05,NFP,high,,https://www.bls.gov/schedule/2027/home.htm,false,Employment Situation for October 2027,2026-12-30
+2027-11-10,CPI,high,,https://www.bls.gov/schedule/2027/home.htm,false,Consumer Price Index for October 2027,2026-12-30
+2027-11-17,FOMC,high,,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,false,FOMC decision day (second day of scheduled meeting),2026-12-30
+2027-12-03,NFP,high,,https://www.bls.gov/schedule/2027/home.htm,false,Employment Situation for November 2027,2026-12-30
+2027-12-10,CPI,high,,https://www.bls.gov/schedule/2027/home.htm,false,Consumer Price Index for November 2027,2026-12-30

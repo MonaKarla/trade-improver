@@ -160,6 +160,17 @@ ThinkorSwim CSV) and, opt-in, the similarity step as extra comparability
 dimensions. See [market_context/README.md](market_context/README.md) and
 `python examples/market_context_demo.py`.
 
+## Event filter
+
+`event_filter/` classifies days and trade windows as AVERAGE or SPECIAL by
+scheduled events. Only AVERAGE proceeds in the current pipeline; SPECIAL is
+excluded and routed to a special-day path that is future work. It ships
+official FOMC, CPI and Employment Situation dates and a seeded simulated
+calendar. Opt in from the scanner with
+`python scanner/run_scan.py --event-filter csv:event_filter/data/us_macro_events.csv`.
+See [event_filter/README.md](event_filter/README.md) and
+`python examples/event_filter_demo.py`.
+
 ## Built with Grok
 
 - **Development:** scaffolded with Grok Bot; further development planned with
