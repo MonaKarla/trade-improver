@@ -62,6 +62,8 @@ from scanner import (  # noqa: E402
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--top", type=int, default=15, help="rows to print")
+    parser.add_argument("--scanner-config", type=Path, default=None, metavar="PATH",
+                        help="scanner thresholds JSON file (default: config/scanner.json)")
     parser.add_argument("--tos-csv", type=Path, help="ThinkorSwim option-chain CSV export")
     parser.add_argument("--underlying", help="symbol, if the CSV does not contain it")
     parser.add_argument("--price", type=float, help="underlying price, if the CSV does not contain it")
@@ -71,8 +73,8 @@ def main() -> None:
         help="market context for the bull-put vs bear-call tilt; 'simulated' uses "
              "ARTIFICIAL numbers from market_context (default: none, neutral)",
     )
-    parser.add_argument("--context-seed", type=int, default=20261230,
-                        help="seed for --context simulated")
+    parser.add_argument("--context-seed", type=int, default=None,
+                        help="seed for --context simulated (default: config/market_context.json)")
     parser.add_argument(
         "--event-filter", default=None, metavar="simulated|csv:PATH",
         help="classify candidates as AVERAGE or SPECIAL by scheduled events and keep "
@@ -165,7 +167,10 @@ def main() -> None:
             "supply real context values in code via MarketContext(...)."
         )
 
-    cfg = ScanConfig()
+    try:
+        cfg = ScanConfig() if args.scanner_config is None else ScanConfig.from_config(args.scanner_config)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
     # Market context is left neutral: no real sentiment, rotation or flow
     # numbers are available here, and the scanner never invents them.
     context = MarketContext()
@@ -180,7 +185,9 @@ def main() -> None:
         provider = SyntheticChainProvider()
 
     if args.context == "simulated":
-        snapshot = SimulatedMarketContextProvider(seed=args.context_seed).snapshot(provider.as_of)
+        context_provider = (SimulatedMarketContextProvider() if args.context_seed is None
+                            else SimulatedMarketContextProvider(seed=args.context_seed))
+        snapshot = context_provider.snapshot(provider.as_of)
         context = to_scanner_context(snapshot)
 
     candidates = scan(provider, cfg, context)

@@ -1,0 +1,25 @@
+{
+  "k": 8,
+  "min_neighbours": 3,
+  "weights": {
+    "return_1d": 1.0,
+    "return_5d": 1.0,
+    "volatility_10d": 1.0,
+    "intraday_range": 1.0,
+    "relative_volume": 1.0,
+    "tick_imbalance": 1.0,
+    "implied_volatility": 1.0,
+    "delta": 1.0,
+    "gamma": 1.0,
+    "theta": 1.0,
+    "vega": 1.0,
+    "days_to_expiration": 1.0,
+    "sentiment": 1.0,
+    "weekday_sin": 1.0,
+    "weekday_cos": 1.0,
+    "days_to_holiday": 1.0,
+    "after_holiday": 1.0,
+    "days_to_event": 1.0
+  },
+  "max_distance": null
+}

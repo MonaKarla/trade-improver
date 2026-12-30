@@ -9,7 +9,34 @@ import numpy as np
 import pandas as pd
 
 from .actions import UNCHANGED, Action, Stage
+from config.loader import load_settings, require
+
 from .state import FEATURE_NAMES
+
+
+def load_analogues_config(path=None) -> dict:
+    def validate(c):
+        require(1 <= c["min_neighbours"] <= c["k"], "Require 1 <= min_neighbours <= k.")
+        require(any(w > 0 for w in c["weights"].values()),
+                "At least one feature weight must be positive.")
+
+    return load_settings(
+        "analogues",
+        {
+            "k": 8,
+            "min_neighbours": 3,
+            "weights": {name: 1.0 for name in FEATURE_NAMES},
+            "max_distance": None,
+        },
+        path,
+        bounds={"k": (1, None), "min_neighbours": (1, None),
+                "weights": (0, None), "max_distance": (0, None)},
+        nullable={"max_distance": 0.0},
+        validate=validate,
+    )
+
+
+_CONFIG = load_analogues_config()
 
 
 @dataclass(frozen=True)
@@ -114,17 +141,21 @@ class AnalogueMatcher:
 
     def __init__(
         self,
-        k: int = 8,
-        min_neighbours: int = 3,
+        k: int = _CONFIG["k"],
+        min_neighbours: int = _CONFIG["min_neighbours"],
         weights: Mapping[str, float] | None = None,
-        max_distance: float | None = None,
+        max_distance: float | None = _CONFIG["max_distance"],
     ) -> None:
         if k < 1 or min_neighbours < 1 or min_neighbours > k:
             raise ValueError("Require 1 <= min_neighbours <= k.")
         self.k = k
         self.min_neighbours = min_neighbours
         self.max_distance = max_distance
-        self.weights = np.ones(len(FEATURE_NAMES), dtype=float)
+        self.weights = np.asarray([_CONFIG["weights"][name] for name in FEATURE_NAMES], dtype=float)
+        # An explicit weights mapping retains the original baseline of 1.0
+        # for every feature it does not mention.
+        if weights:
+            self.weights = np.ones(len(FEATURE_NAMES), dtype=float)
         for name, weight in (weights or {}).items():
             if name not in FEATURE_NAMES:
                 raise ValueError(f"Unknown feature: {name}")

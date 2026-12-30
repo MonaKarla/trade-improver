@@ -13,6 +13,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from config.loader import load_settings, require
+
 from .condor_usecase import (
     ENRICHED_SIMILARITY_FEATURES,
     build_condor,
@@ -28,8 +30,35 @@ BETWEEN_OFFSET = 4
 NEAR_OFFSET = EVENT_INTERVAL - 1  # one business day before the next event
 EVENT_NAMES = ("Synthetic CPI", "Synthetic FOMC", "Synthetic earnings report")
 
+def load_synthetic_config(path=None) -> dict:
+    return load_settings(
+        "synthetic",
+        {
+            "seed": SEED,
+            "event_interval": EVENT_INTERVAL,
+            "between_offset": BETWEEN_OFFSET,
+            "cycles": 86,
+            "similarity_weights": dict(_DEFAULT_SIMILARITY_WEIGHTS),
+        },
+        path,
+        bounds={
+            "event_interval": (2, None),
+            "between_offset": (0, None),
+            "cycles": (1, None),
+        },
+        validate=_validate_synthetic,
+    )
+
+
+def _validate_synthetic(c):
+    require(c["between_offset"] < c["event_interval"],
+            "between_offset must be less than event_interval")
+    require(all(w > 0 for w in c["similarity_weights"].values()),
+            "Similarity weights must be finite and positive.")
+
+
 # Every weight multiplies one standardized squared distance.
-SIMILARITY_WEIGHTS = {
+_DEFAULT_SIMILARITY_WEIGHTS = {
     name: (
         100.0 if name in ("days_to_next_event", "days_since_event")
         else 5.0 if name == "greed_index"
@@ -38,6 +67,14 @@ SIMILARITY_WEIGHTS = {
     )
     for name in ENRICHED_SIMILARITY_FEATURES
 }
+
+_CONFIG = load_synthetic_config()
+SEED = _CONFIG["seed"]
+EVENT_INTERVAL = _CONFIG["event_interval"]
+BETWEEN_OFFSET = _CONFIG["between_offset"]
+NEAR_OFFSET = EVENT_INTERVAL - 1
+SIMILARITY_WEIGHTS = dict(_CONFIG["similarity_weights"])
+
 
 PLANTED_PATTERN = (
     "Planted pattern: BETWEEN major events, 4 trading days after an event, with neutral greed "
@@ -71,7 +108,7 @@ def _greeks(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def generate_feasibility_data(
-    seed: int = SEED, cycles: int = 86
+    seed: int = SEED, cycles: int = _CONFIG["cycles"]
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Return daily OHLCV with enriched state, and a synthetic major-event schedule.
 

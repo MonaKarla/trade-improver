@@ -7,6 +7,8 @@ from typing import Callable
 
 import pandas as pd
 
+from config.loader import load_settings, require
+
 from .actions import (
     UNCHANGED,
     Action,
@@ -22,10 +24,56 @@ from .state import WARMUP, build_state
 
 # Fixed schedule, in trading days after the signal. Every decision is made at
 # a daily close, and the corresponding order is attempted on a later close.
-ADJUSTMENT_DECISION = 4
-EXIT_DECISION = 8
-DEFAULT_EXIT = 9
-FINAL_EXIT = 12
+def _validate_schedule(c):
+    require(
+        1 <= c["adjustment_decision"] < c["exit_decision"]
+        < c["default_exit"] <= c["final_exit"],
+        "Require 1 <= adjustment_decision < exit_decision < default_exit <= final_exit.",
+    )
+
+
+_SCHEDULE_DEFAULTS = {
+    "adjustment_decision": 4,
+    "exit_decision": 8,
+    "default_exit": 9,
+    "final_exit": 12,
+}
+_EXECUTION_DEFAULTS = {
+    "limit_step": 0.10,
+    "strike_step": 5.0,
+    "cost_per_leg": 0.01,
+    "individual_leg_shifts": False,
+}
+
+
+def load_backtest_config(path=None) -> dict:
+    def validate(c):
+        _validate_schedule(c)
+        require(c["limit_step"] > 0 and c["strike_step"] > 0,
+                "Adjustment step sizes must be finite and positive.")
+
+    return load_settings(
+        "backtest",
+        {**_SCHEDULE_DEFAULTS, **_EXECUTION_DEFAULTS},
+        path,
+        bounds={
+            "adjustment_decision": (1, None),
+            "exit_decision": (1, None),
+            "default_exit": (1, None),
+            "final_exit": (1, None),
+            "limit_step": (0, None),
+            "strike_step": (0, None),
+            "cost_per_leg": (0, None),
+        },
+        validate=validate,
+    )
+
+
+_CONFIG = load_backtest_config()
+ADJUSTMENT_DECISION = _CONFIG["adjustment_decision"]
+EXIT_DECISION = _CONFIG["exit_decision"]
+DEFAULT_EXIT = _CONFIG["default_exit"]
+FINAL_EXIT = _CONFIG["final_exit"]
 
 # The callback receives only the history available through the current close.
 SignalModel = Callable[[pd.DataFrame], Trade | None]
@@ -33,10 +81,15 @@ SignalModel = Callable[[pd.DataFrame], Trade | None]
 
 @dataclass(frozen=True)
 class BacktestConfig:
-    limit_step: float = 0.10
-    strike_step: float = 5.0
-    cost_per_leg: float = 0.01  # Per share, each time a leg is opened or closed.
-    individual_leg_shifts: bool = False
+    limit_step: float = _CONFIG["limit_step"]
+    strike_step: float = _CONFIG["strike_step"]
+    cost_per_leg: float = _CONFIG["cost_per_leg"]  # Per share, each time a leg is opened or closed.
+    individual_leg_shifts: bool = _CONFIG["individual_leg_shifts"]
+
+    @classmethod
+    def from_config(cls, path=None) -> "BacktestConfig":
+        c = load_backtest_config(path)
+        return cls(**{key: c[key] for key in _EXECUTION_DEFAULTS})
 
     def __post_init__(self) -> None:
         if not (0 < self.limit_step < float("inf") and 0 < self.strike_step < float("inf")):

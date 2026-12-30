@@ -175,6 +175,11 @@ and chosen with `--event-mode NAME`; compare them with `--compare-event-modes`.
 It also offers opt-in event-similarity criteria for analogue matching,
 applied only among AVERAGE days.
 
+## Configuration
+
+Module settings are stored in [config/](config/README.md), one JSON file per module.
+See [config/README.md](config/README.md) for alternate files and validation.
+
 ## Built with Grok
 
 - **Development:** scaffolded with Grok Bot; further development planned with

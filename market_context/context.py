@@ -22,11 +22,19 @@ from __future__ import annotations
 
 import hashlib
 import math
+import sys
 from dataclasses import dataclass
 from datetime import date, datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, Protocol, runtime_checkable
 
 import pandas as pd
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.append(str(_ROOT))
+
+from config.loader import load_settings  # noqa: E402
 
 if TYPE_CHECKING:  # pragma: no cover
     from scanner.scanner import MarketContext
@@ -112,8 +120,8 @@ class SimulatedMarketContextProvider:
     is_simulated = True
     source = "simulated"
 
-    def __init__(self, seed: int = 20261230) -> None:
-        self.seed = int(seed)
+    def __init__(self, seed: int | None = None) -> None:
+        self.seed = int(_CONFIG["simulated_seed"] if seed is None else seed)
 
     def _unit(self, as_of: date, field: str) -> float:
         key = f"{self.seed}|{as_of.isoformat()}|{field}".encode("ascii")
@@ -147,6 +155,34 @@ class SimulatedMarketContextProvider:
 # it by 0.05 in its bias. Mapping rotation r in [-1, 1] to r * 0.05 keeps the
 # rotation's contribution inside [-1, 1].
 ROTATION_TO_REL_STRENGTH = 0.05
+_CONTEXT_NAMES = (
+    "ctx_fear_greed",
+    "ctx_small_cap_rotation",
+    "ctx_institutional_positioning",
+    "ctx_put_call_ratio",
+)
+
+
+def load_market_context_config(path=None) -> dict:
+    c = load_settings(
+        "market_context",
+        {
+            "simulated_seed": 20261230,
+            "rotation_to_rel_strength": 0.05,
+            "similarity_weights": {name: 1.0 for name in _CONTEXT_NAMES},
+        },
+        path,
+        bounds={
+            "rotation_to_rel_strength": (0, None),
+        },
+    )
+    if any(w <= 0 for w in c["similarity_weights"].values()):
+        raise ValueError("market_context: similarity_weights must be positive")
+    return c
+
+
+_CONFIG = load_market_context_config()
+ROTATION_TO_REL_STRENGTH = _CONFIG["rotation_to_rel_strength"]
 
 
 def to_scanner_context(snapshot: MarketContextSnapshot) -> "MarketContext":
@@ -212,7 +248,7 @@ def context_similarity_weights(
         raise ValueError("context_weight must be finite and positive")
     weights = dict(base_weights)
     for name in CONTEXT_FEATURES:
-        weights[name] = float(context_weight)
+        weights[name] = float(context_weight) * float(_CONFIG["similarity_weights"][name])
     events = [weights[e] for e in EVENT_FEATURES if e in weights]
     if events:
         others = [w for k, w in weights.items() if k not in EVENT_FEATURES]

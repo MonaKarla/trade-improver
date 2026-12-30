@@ -1,0 +1,12 @@
+{
+  "weights": {
+    "nearest_event_type": 1.0,
+    "phase": 2.0,
+    "impact": 0.5,
+    "minor_density": 0.5
+  },
+  "phase_scale_days": 5.0,
+  "density_scale": 2.0,
+  "hard_regime_gate": true,
+  "window_calendar_days": 35
+}

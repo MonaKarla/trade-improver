@@ -26,22 +26,68 @@ from math import sqrt
 import numpy as np
 import pandas as pd
 
+from config.loader import load_settings, require
+
 from .actions import UNCHANGED, Action, Leg, Stage, Trade, apply_action, enumerate_actions
 from .backtest import DEFAULT_EXIT, FINAL_EXIT
 from .data import MarketCalendar
 from .pricing import limit_fills, mark
 
+def load_condor_config(path=None) -> dict:
+    def validate(c):
+        for key in ("strike_grid", "wing_width", "short_sigma", "strike_step", "limit_step"):
+            require(c[key] > 0, f"{key} must be positive")
+        require(c["scan_min_vol"] <= c["scan_max_vol"],
+                "scan_min_vol must be <= scan_max_vol")
+        require(c["expiry_calendar_days"] > 0, "expiry_calendar_days must be positive")
+
+    return load_settings(
+        "condor_usecase",
+        {
+            "expiry_calendar_days": 35,
+            "strike_grid": 5.0,
+            "wing_width": 50.0,
+            "short_sigma": 1.0,
+            "strike_step": 5.0,
+            "limit_step": 0.50,
+            "cost_per_leg": 0.01,
+            "vol_window": 20,
+            "scan_min_vol": 0.08,
+            "scan_max_vol": 0.30,
+            "scan_max_abs_return_20d": 0.06,
+            "n_similar": 50,
+            "years": 5,
+            "min_beat_unchanged": 0.5,
+        },
+        path,
+        bounds={
+            "expiry_calendar_days": (1, None),
+            "cost_per_leg": (0, None),
+            "vol_window": (2, None),
+            "scan_min_vol": (0, None),
+            "scan_max_vol": (0, None),
+            "scan_max_abs_return_20d": (0, None),
+            "n_similar": (1, None),
+            "years": (1, None),
+            "min_beat_unchanged": (0, 1),
+        },
+        validate=validate,
+    )
+
+
+_CONFIG = load_condor_config()
+
 # Lifecycle follows backtest.py: the signal is known at the close of day t, the
 # entry order is attempted at the close of t + 1 + delay, and the position is
 # closed at the close of t + DEFAULT_EXIT (9 trading days after the signal).
-EXPIRY_CALENDAR_DAYS = 35  # must fall after t + FINAL_EXIT
-STRIKE_GRID = 5.0         # SPX strikes are listed in 5-point increments
-WING_WIDTH = 50.0         # long wings 50 points beyond the short strikes
-SHORT_SIGMA = 1.0         # short strikes ~1 expected standard deviation OTM
-STRIKE_STEP = 5.0         # one "strike shift" moves the whole condor by 5 points
-LIMIT_STEP = 0.50         # one "limit shift" changes the minimum credit by 0.50
-COST_PER_LEG = 0.01       # same toy cost as BacktestConfig, per share per leg
-VOL_WINDOW = 20
+EXPIRY_CALENDAR_DAYS = _CONFIG["expiry_calendar_days"]  # must fall after t + FINAL_EXIT
+STRIKE_GRID = _CONFIG["strike_grid"]         # SPX strikes are listed in 5-point increments
+WING_WIDTH = _CONFIG["wing_width"]         # long wings 50 points beyond the short strikes
+SHORT_SIGMA = _CONFIG["short_sigma"]         # short strikes ~1 expected standard deviation OTM
+STRIKE_STEP = _CONFIG["strike_step"]         # one "strike shift" moves the whole condor by 5 points
+LIMIT_STEP = _CONFIG["limit_step"]         # one "limit shift" changes the minimum credit by 0.50
+COST_PER_LEG = _CONFIG["cost_per_leg"]       # same toy cost as BacktestConfig, per share per leg
+VOL_WINDOW = _CONFIG["vol_window"]
 SIMILARITY_FEATURES = (
     "vol_20d",          # annualized 20-day realized volatility
     "return_5d",        # 5-day close-to-close return
@@ -50,9 +96,9 @@ SIMILARITY_FEATURES = (
     "days_to_month_end",  # trading days left in the calendar month
 )
 # Scanner rule (simple placeholder): signal a condor only in a calm, non-trending market.
-SCAN_MIN_VOL = 0.08
-SCAN_MAX_VOL = 0.30
-SCAN_MAX_ABS_RETURN_20D = 0.06
+SCAN_MIN_VOL = _CONFIG["scan_min_vol"]
+SCAN_MAX_VOL = _CONFIG["scan_max_vol"]
+SCAN_MAX_ABS_RETURN_20D = _CONFIG["scan_max_abs_return_20d"]
 
 
 @dataclass(frozen=True)
@@ -213,7 +259,7 @@ def find_similar_days(
     features: pd.DataFrame,
     today: int,
     candidates: list[int],
-    n: int = 50,
+    n: int = _CONFIG["n_similar"],
     *,
     weights: dict[str, float] | None = None,
 ) -> list[tuple[int, float]]:
@@ -288,8 +334,8 @@ class UseCaseResult:
 def run_usecase(
     raw: pd.DataFrame,
     *,
-    n_similar: int = 50,
-    years: int = 5,
+    n_similar: int = _CONFIG["n_similar"],
+    years: int = _CONFIG["years"],
     individual_legs: bool = False,
     calendar: MarketCalendar | None = None,
     similarity_weights: dict[str, float] | None = None,
@@ -349,7 +395,7 @@ def run_usecase(
         base_mean = float(table.loc[table["action"] == "unchanged", "mean_pnl"].iloc[0])
         eligible = table[
             (table["action"] != "unchanged")
-            & (table["beat_unchanged"] > 0.5)
+            & (table["beat_unchanged"] > _CONFIG["min_beat_unchanged"])
             & (table["mean_pnl"] > base_mean)
         ]
         if not eligible.empty:

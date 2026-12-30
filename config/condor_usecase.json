@@ -1,0 +1,16 @@
+{
+  "expiry_calendar_days": 35,
+  "strike_grid": 5.0,
+  "wing_width": 50.0,
+  "short_sigma": 1.0,
+  "strike_step": 5.0,
+  "limit_step": 0.5,
+  "cost_per_leg": 0.01,
+  "vol_window": 20,
+  "scan_min_vol": 0.08,
+  "scan_max_vol": 0.3,
+  "scan_max_abs_return_20d": 0.06,
+  "n_similar": 50,
+  "years": 5,
+  "min_beat_unchanged": 0.5
+}

@@ -1,0 +1,20 @@
+{
+  "seed": 7,
+  "event_interval": 16,
+  "between_offset": 4,
+  "cycles": 86,
+  "similarity_weights": {
+    "vol_20d": 1.0,
+    "return_5d": 1.0,
+    "return_20d": 1.0,
+    "dist_ma_50": 1.0,
+    "days_to_month_end": 1.0,
+    "delta": 0.25,
+    "gamma": 0.25,
+    "theta": 0.25,
+    "vega": 0.25,
+    "greed_index": 5.0,
+    "days_to_next_event": 100.0,
+    "days_since_event": 100.0
+  }
+}

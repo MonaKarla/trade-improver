@@ -22,9 +22,17 @@ figure is the one used.
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import dataclass, replace
+from pathlib import Path
 from datetime import date
 from typing import Iterable, Sequence
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.append(str(_ROOT))
+
+from config.loader import configure_dataclass, require  # noqa: E402
 
 try:
     from .providers import ChainProvider, ChainRow
@@ -43,6 +51,37 @@ DEFAULT_UNIVERSE: tuple[str, ...] = ("IWM", "IJR", "MDY", "XLF", "EEM", "TLT", "
 # --------------------------------------------------------------------------- #
 
 
+def _validate_scan_config(c: dict) -> None:
+    require(c["min_dte"] <= c["max_dte"], "min_dte must be <= max_dte")
+    require(c["min_underlying_price"] <= c["max_underlying_price"],
+            "min_underlying_price must be <= max_underlying_price")
+    require(1 <= c["min_contracts"] <= c["max_contracts"],
+            "require 1 <= min_contracts <= max_contracts")
+    require(c["credit_basis"] in ("natural", "mid"), "credit_basis must be 'natural' or 'mid'")
+    require(bool(c["wing_widths"]), "wing_widths must not be empty")
+    require(all(w > 0 for w in c["wing_widths"]), "wing_widths must be positive")
+    require(bool(c["spread_types"]) and set(c["spread_types"]) <= {BULL_PUT, BEAR_CALL},
+            f"spread_types must contain {BULL_PUT!r} and/or {BEAR_CALL!r}")
+
+
+@configure_dataclass(
+    "scanner",
+    bounds={
+        "min_prob_otm": (0, 1),
+        "min_credit": (0, None),
+        "min_dte": (0, None),
+        "max_dte": (0, None),
+        "min_underlying_price": (0, None),
+        "max_underlying_price": (0, None),
+        "min_open_interest": (0, None),
+        "min_volume": (0, None),
+        "max_leg_spread_abs": (0, None),
+        "max_leg_spread_pct": (0, None),
+        "target_total_risk": (0, None),
+    },
+    nullable={"universe": ("",)},
+    validate=_validate_scan_config,
+)
 @dataclass(frozen=True)
 class ScanConfig:
     """Scanner settings. Defaults follow the spread-selling spec."""

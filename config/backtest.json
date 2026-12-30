@@ -1,0 +1,10 @@
+{
+  "adjustment_decision": 4,
+  "exit_decision": 8,
+  "default_exit": 9,
+  "final_exit": 12,
+  "limit_step": 0.1,
+  "strike_step": 5.0,
+  "cost_per_leg": 0.01,
+  "individual_leg_shifts": false
+}

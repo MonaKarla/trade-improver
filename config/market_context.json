@@ -1,0 +1,10 @@
+{
+  "simulated_seed": 20261230,
+  "rotation_to_rel_strength": 0.05,
+  "similarity_weights": {
+    "ctx_fear_greed": 1.0,
+    "ctx_small_cap_rotation": 1.0,
+    "ctx_institutional_positioning": 1.0,
+    "ctx_put_call_ratio": 1.0
+  }
+}

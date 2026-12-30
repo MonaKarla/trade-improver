@@ -47,23 +47,61 @@ from .events import (
     _as_date,
     classify_day,
 )
+from config.loader import load_settings, require
+
 from .modes import select_mode
 
-DEFAULT_WEIGHTS: dict[str, float] = {
-    "nearest_event_type": 1.0,
-    "phase": 2.0,
-    "impact": 0.5,
-    "minor_density": 0.5,
+# Code fallbacks; active defaults come from config/event_similarity.json.
+_SIMILARITY_DEFAULTS = {
+    "weights": {
+        "nearest_event_type": 1.0,
+        "phase": 2.0,
+        "impact": 0.5,
+        "minor_density": 0.5,
+    },
+    "phase_scale_days": 5.0,
+    "density_scale": 2.0,
+    "hard_regime_gate": True,
+    "window_calendar_days": 35,
 }
+
+
+def _load_similarity_config(path=None) -> dict:
+    def validate(c):
+        require(c["phase_scale_days"] > 0 and c["density_scale"] > 0,
+                "Similarity scales must be positive.")
+        require(sum(c["weights"].values()) > 0,
+                "At least one similarity weight must be positive.")
+
+    return load_settings(
+        "event_similarity",
+        _SIMILARITY_DEFAULTS,
+        path,
+        bounds={
+            "weights": (0, None),
+            "phase_scale_days": (0, None),
+            "density_scale": (0, None),
+            "window_calendar_days": (0, None),
+        },
+        validate=validate,
+    )
+
+
+_SIMILARITY_CONFIG = _load_similarity_config()
+DEFAULT_WEIGHTS: dict[str, float] = dict(_SIMILARITY_CONFIG["weights"])
 
 
 @dataclass(frozen=True)
 class EventSimilarityConfig:
     weights: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
-    phase_scale_days: float = 5.0     # trading-day gap at which phase similarity halves
-    density_scale: float = 2.0        # minor-event count gap at which similarity halves
-    hard_regime_gate: bool = True     # SPECIAL on either side -> score 0
-    window_calendar_days: int = 35    # trade window used for minor-event density
+    phase_scale_days: float = _SIMILARITY_CONFIG["phase_scale_days"]
+    density_scale: float = _SIMILARITY_CONFIG["density_scale"]
+    hard_regime_gate: bool = _SIMILARITY_CONFIG["hard_regime_gate"]
+    window_calendar_days: int = _SIMILARITY_CONFIG["window_calendar_days"]
+
+    @classmethod
+    def from_config(cls, path=None) -> "EventSimilarityConfig":
+        return cls(**_load_similarity_config(path))
 
 
 @dataclass(frozen=True)
