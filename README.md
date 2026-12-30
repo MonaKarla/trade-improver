@@ -1,176 +1,144 @@
 # Trade Improver
 
-Trade Improver is an early-stage research project. A base trading model emits a
-trade signal, and Trade Improver treats that signal as a **seed**: a starting
-point whose execution can be adjusted at entry, while the position is open, and
-at exit.
+Trade Improver is a **fuzzy-logic execution layer** for options spread-selling
+strategies — the kind of model that decides to sell a credit spread or an iron
+condor. It does not decide *whether* to put the trade on; it decides *how* to
+enter and manage the spread the base model has already chosen.
 
-The adjustment layer matches the current market state to similar historical
-states and looks at which changes improved the outcome on those past days.
-The question is not only whether to take a trade, but when to enter, at what
-limit price, and with which option legs.
+This is an early-stage research project. It does not connect to a broker or
+place orders, and the bundled demos use synthetic or free historical index data
+with **modeled** (toy Black-Scholes) option prices — not real trading
+performance.
 
-This is a hypothesis to test on historical market data. The included demo uses
-synthetic data only and says nothing about real trading performance. The project
-does not connect to a broker or place orders.
+## The idea
 
-## Approach
+A spread-selling model hands you crisp values: sell today, these strikes, for
+this credit. Trade Improver deliberately **blurs** those order-entry parameters
+into ranges instead of single points — the entry day (today ± a few days), the
+strikes (shift the short/long legs up or down), and the limit price (a band
+around the required credit) — then **resolves that fuzzy space into one concrete
+order using evidence instead of guesswork**.
 
-1. **Describe the state.** Build a feature vector from information available at
-   the decision time: price and volume data, tick imbalance, option Greeks
-   (delta, gamma, theta, vega), signed sentiment, calendar and holidays, and
-   known upcoming events.
-2. **Build a state → action → outcome store.** For each historical signal,
-   evaluate every combination of waiting zero, one, or two trading days;
-   raising, lowering, or keeping the limit price; and shifting strikes up,
-   down, or not at all. Store every outcome, the improvement over the unchanged
-   seed, and the best action for that day.
-3. **Find analogues.** For a new decision, standardize features using eligible
-   historical profiles and find the nearest past states from the same lifecycle
-   stage and trade structure.
-4. **Choose an adjustment.** Average each action's improvement across those
-   neighbours, giving closer neighbours more weight. This distance-weighted
-   selection is the initial implementation of the proposed fuzzy layer. Keep
-   the original trade if there are too few analogues or no action has a positive
-   average improvement.
-5. **Validate with walk-forward backtests.** Compare adjusted decisions with the
-   raw base signal. A historical outcome becomes available to the matcher only
-   after the entire lifecycle of that historical trade has finished.
+1. **Blur.** Treat the base signal as a hypothesis and enumerate shift actions
+   around it (wait 1–2 days, raise/lower the limit, shift strikes, combinations).
+2. **Match.** Describe the current market state as a feature vector and find the
+   most similar historical days — a *proximity calculation* over the state.
+3. **Resolve (de-fuzzify).** For each shift, read off what actually happened on
+   those analogous days, and pick the shift that was *consistently* better than
+   leaving the signal unchanged.
 
-Individual legs can also be shifted by enabling individual-leg actions.
+The outcome always comes from what the matched days actually did — there is no
+forecast of how any event "will" move the market.
+
+## State and similarity
+
+The match is a distance over a state vector. The features currently include
+price action, trailing realized volatility, short-term trend, distance from a
+moving average, calendar position, **option Greeks**, a **sentiment / "greed
+index"**, and — weighted most heavily — **proximity to major scheduled events**
+(earnings, FOMC, CPI). Behavior near a major event is a different regime from the
+quiet windows between them, so event timing dominates the match.
+
+The sentiment dimension is used **only to make days comparable** — to find
+historical days whose news backdrop looked like today's — not to predict an
+event's impact.
+
+## Two runnable demos
+
+### 1. Real index data — `examples/spx_condor_usecase.py`
+
+Runs the full pipeline on ~5 years of real S&P 500 daily data
+(`data/historical/spx_daily.csv`). It builds today's condor, finds the 50 most
+similar past days, and tests every shift. **Honest result: no edge yet** — the
+best shift barely beats leaving the signal unchanged (modeled P&L +2.85 vs
++2.79, better on 56% of matched days), measured in-sample on modeled prices.
+That is the expected state for a first skeleton, and it is the point: the loop
+runs on real data, and the parts that matter (richer similarity, real option
+quotes, out-of-sample testing) are where the work goes next.
+
+### 2. Synthetic feasibility demo — `examples/feasibility_demo.py`
+
+A **synthetic sample dataset with a deliberately planted pattern**, to show what
+the method does *when a real pattern exists*. The plant: between major events, a
+few days after one, in neutral greed, the index tends to jump and then reverse —
+so waiting two days should win. The method recovers it cleanly:
+
+- **Between events:** `wait_2d` beats the unchanged signal on **82%** of matched
+  days (mean modeled P&L **+6.98 vs +4.04**).
+- **Near an event:** the edge collapses to **33%** — event-proximity matching
+  keeps the between-event conclusion out of the event window.
+- **Greed index:** the edge appears only in neutral greed and is negative at
+  fear/greed extremes, so the sentiment feature earns its place in the match.
+
+> All data, events, Greeks and the greed index in this demo are **synthetic and
+> illustrative**, with a planted effect. It demonstrates the method only — it is
+> not real market data or a performance claim.
+
+![Shift-action ranking](examples/figures/01_shift_action_ranking.png)
+![Event timeline](examples/figures/02_event_timeline.png)
+![Regime contrast](examples/figures/03_regime_contrast.png)
+![Outcome by greed band](examples/figures/04_greed_index_bands.png)
 
 ## Architecture
 
-```text
-local OHLCV CSV + calendar ----> data.py
-                                       |
-base signal (seed) <--- history -------+
-      |                                |
-      +---------------------------> state.py <---- sentiment.py
-                                       |
-      actions.py -----------------> backtest.py
-                                       |
-                                  analogues.py
-                            state -> action -> outcome
-                                       |
-                         nearest historical analogues
-                                       |
-                         entry / adjustment / exit
-```
-
 | Path | Purpose |
 | --- | --- |
-| `src/trade_improver/data.py` | Load local daily OHLCV, optional tick aggregates, holidays, and scheduled events. |
+| `src/trade_improver/data.py` | Load daily OHLCV, tick aggregates, holidays, scheduled events. |
 | `src/trade_improver/state.py` | Build point-in-time state vectors. |
-| `src/trade_improver/actions.py` | Define trades and legs; enumerate and apply adjustment actions. |
-| `src/trade_improver/pricing.py` | Toy Black-Scholes option prices and Greeks; limit-fill checks. |
-| `src/trade_improver/sentiment.py` | Placeholder interface for scoring text with the Grok API. |
-| `src/trade_improver/analogues.py` | In-memory historical store and weighted nearest-neighbour matching. |
-| `src/trade_improver/backtest.py` | Chronological walk-forward harness across entry, adjustment, and exit. |
-| `examples/demo.py` | Offline end-to-end synthetic demo. |
-| `examples/make_sample.py` | Regenerate the deterministic synthetic sample. |
-| `data/sample/` | Synthetic daily data, holiday, and event files. |
-| `tests/` | Unit tests for transformations, fills, and look-ahead protection. |
+| `src/trade_improver/actions.py` | Define trades/legs; enumerate and apply shift actions. |
+| `src/trade_improver/pricing.py` | Toy Black-Scholes prices and Greeks; limit-fill checks. |
+| `src/trade_improver/sentiment.py` | Interface for scoring text with the Grok API (currently a stub). |
+| `src/trade_improver/analogues.py` | In-memory state→action→outcome store and weighted nearest-neighbour matching. |
+| `src/trade_improver/backtest.py` | Chronological walk-forward harness across entry, adjustment, exit. |
+| `src/trade_improver/condor_usecase.py` | Iron-condor builder, similarity search, scanner, shift simulation, report. |
+| `src/trade_improver/synthetic.py` | Synthetic data generator with a planted, labeled pattern. |
+| `src/trade_improver/feasibility_charts.py` | Charts for the feasibility demo. |
+| `examples/spx_condor_usecase.py` | End-to-end run on real S&P 500 daily data. |
+| `examples/feasibility_demo.py` | End-to-end run on synthetic data, with charts. |
+| `examples/demo.py` | Minimal offline synthetic demo. |
+| `tests/` | Unit tests for transforms, fills, look-ahead protection, and the use cases. |
 
-## Run the demo
+## Run it
 
-Requires Python 3.10 or later.
+Requires Python 3.10+.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python examples/demo.py
+
+PYTHONPATH=src python examples/spx_condor_usecase.py   # real index data
+PYTHONPATH=src python examples/feasibility_demo.py      # synthetic + charts
+python -m unittest discover -s tests -v                 # tests
 ```
 
-The demo runs entirely offline. It prints counts for the historical store and a
-comparison of raw-signal and analogue-adjusted outcomes on the synthetic sample.
-The printed numbers are **only a demonstration of the software**.
+All printed option prices, credits and P&L are **modeled**, for demonstration
+only.
 
-Run the tests with:
+## Using your own historical data
 
-```bash
-python -m unittest discover -s tests -v
-```
+Save a CSV with `date, open, high, low, close, volume` and optional `sentiment`,
+`tick_imbalance`, `implied_volatility` columns. Every row must contain only
+information known by that date's close; events are ignored before their
+`known_on` date. See `examples/spx_condor_usecase.py` for the base-model
+callback shape.
 
-## Use historical data
+## Current limitations
 
-Download free or low-cost historical data yourself and save it as a CSV. The
-loader accepts `date, open, high, low, close, volume`, with optional
-`sentiment`, `tick_imbalance`, and `implied_volatility` columns. Missing
-optional columns default to neutral sentiment, zero tick imbalance, and 20%
-implied volatility.
-
-```python
-from trade_improver.backtest import run_walk_forward
-from trade_improver.data import load_calendar, load_ohlcv
-
-data = load_ohlcv("data/historical/underlying.csv")
-calendar = load_calendar(
-    "data/historical/holidays.csv",   # date
-    "data/historical/events.csv",     # date, known_on, name
-)
-result = run_walk_forward(data, my_base_model, calendar)
-history = result.store.to_frame()     # state -> action -> outcome rows
-```
-
-The snippet assumes the package is importable, for example through
-`PYTHONPATH=src`. The base model is a callback that receives market history
-through the current close and returns a `Trade` or `None`; see
-`examples/demo.py`. `ticks_to_daily_imbalance()` in `data.py` converts
-timestamped ticks into a daily feature that can be merged into the daily CSV.
-
-All input rows must contain only information known by the close of their date.
-Events are ignored before their `known_on` date.
-
-## Current simulation and limitations
-
-- Decisions are made at daily closes. Orders are checked once, at the close of
-  the scheduled execution day, against theoretical prices. An unfilled entry
-  has zero P&L; an unfilled adjustment leaves the position unchanged; an
-  unfilled exit is closed at a fixed final horizon.
-- The harness uses a fixed schedule: signal day `t`, entry on `t+1` to
-  `t+3`, adjustment decision on `t+4`, adjustment on `t+5` to `t+7`,
-  exit decision on `t+8`, exit on `t+9` to `t+11`, and forced exit on
-  `t+12`. Offsets are trading days, and each delay shifts execution within
-  its window.
-- Entry actions keep the seed's limit price unless the action itself changes
-  that limit, including when strikes change. A different strike may therefore
-  make the original limit unlikely to fill. Raises and lowers refer to the
-  numeric premium: the maximum paid for a debit order, or the minimum received
-  for a credit order.
-- An adjustment rolls the existing position into new strikes. Its limit starts
-  from the roll's quote at the adjustment decision.
-- The default exit is a market close. Changing the exit limit turns it into a
-  limit order based on the position's value at the exit decision.
-- Historical labels follow the raw-signal trajectory, with default behavior at
-  subsequent stages. This keeps labeling independent of the improver's choices,
-  but later decisions on an adjusted position are therefore approximate.
-  Decisions across stages are made separately rather than optimized jointly.
-- Option prices and Greeks use a simplified Black-Scholes model with zero
-  interest rates. Costs are a fixed amount per leg, not historical bid-ask
-  spreads.
-- Signals on different days are simulated independently, without portfolio or
-  capital constraints. Signals too close to the end of the dataset for a full
-  horizon are omitted.
-- The feature weights and search settings are initial defaults. Any real
-  evaluation needs historical option quotes, point-in-time sentiment, realistic
-  trading costs, and checks for overfitting and changing market regimes.
+Modeled option prices with zero rates and no bid/ask; realized vol stands in for
+implied vol; decisions are at daily closes; the similarity metric and scanner
+are simple placeholders; historical days in a match are not independent; and the
+exit follows a fixed horizon rather than true expiration. Any real evaluation
+needs historical option quotes, point-in-time sentiment, realistic costs, and
+out-of-sample and regime checks.
 
 ## Built with Grok
 
-- **Development:** The initial scaffold was written with Grok Bot, a coding
-  assistant. Further development can use Grok Build to extend the package, write
-  tests, and review code changes.
-- **Sentiment:** `grok_sentiment()` in
-  `src/trade_improver/sentiment.py` is the planned integration point for the
-  Grok API. It is intended to convert headlines and other text into a sentiment
-  score between -1 and +1. It is currently a stub: it returns `0.0` and makes
-  no API calls. A custom provider can already be passed to
-  `daily_sentiment()`.
-
-Future historical sentiment data should be generated only from text available
-at each decision time and cached for reproducibility.
+- **Development:** scaffolded with Grok Bot; further development planned with
+  Grok Build.
+- **Sentiment:** `grok_sentiment()` in `sentiment.py` is the planned Grok API
+  integration point for turning text into a score; it is currently a stub that
+  returns `0.0`.
 
 ## License
 
