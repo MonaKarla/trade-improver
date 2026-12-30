@@ -143,6 +143,51 @@ Only AVERAGE candidates are printed. `--event-buffer-before` and
 are marked simulated) are refused together with a real ThinkorSwim CSV
 (`--tos-csv`). Simulated calendars print a banner.
 
+## Event similarity among AVERAGE days
+
+`event_filter/similarity.py` adds explicit event-similarity criteria for
+analogue matching. The existing similarity step already weights
+`days_to_next_event` and `days_since_event` most heavily; this score extends
+that idea and does not replace it.
+
+It applies **only among AVERAGE days**. SPECIAL days are dropped before
+scoring, and if today is SPECIAL nothing is returned, because today then
+belongs to the future special-day path. No criterion compares high-impact
+event types inside the window.
+
+| Criterion | Similarity |
+| --- | --- |
+| `regime` | Hard gate: 0 if either day is SPECIAL (the day itself plus buffers). |
+| `nearest_event_type` | 1 if the nearest major event (previous or next) has the same type. |
+| `phase` | Same side of the nearest major event (before vs after), times `1 / (1 + gap / 5)` for the trading-day distance gap. |
+| `impact` | 1 if the nearest major event has the same impact level. |
+| `minor_density` | `1 / (1 + gap / 2)` for the difference in the count of minor (below `min_impact`) events in the 35-calendar-day window. |
+
+The score is the weighted mean of criteria 2-5, in [0, 1], returned with the
+per-criterion breakdown. Default weights: `nearest_event_type` 1,
+`phase` 2, `impact` 0.5, `minor_density` 0.5. **These weights and scales are
+initial assumptions to be validated, not fitted values.**
+
+Only information known at the entry date is used: scheduled dates are fine;
+an event whose `known_on` is after the entry date is ignored; realized
+surprises or outcomes of future events are never used.
+
+`rerank_by_event_similarity(index, today, analogues, events, event_filter)`
+is the opt-in hook for the similarity step. The bundled calendar has no minor
+events, so `minor_density` is 1 for every pair until such events are added.
+
+Example (feasibility sample, as of 2026-06-30, an AVERAGE day two trading days
+before the jobs report): of the 50 existing similar days, 42 are AVERAGE; the
+top matches share the nearest event type (NFP) and the "before" phase.
+
+Prior art for this part: the score follows Gower's similarity for mixed
+features (Gower 1971): each feature gets a similarity in [0, 1] (equality for
+categorical features, range-scaled difference for numeric ones) and the
+result is a weighted average. The `gower` package (MIT) implements this, but
+is not added, to keep dependencies unchanged; the criteria are computed
+directly. Regime gating before neighbour search is the standard way to keep
+different regimes apart.
+
 ## Descriptive event-day moves
 
 `event_filter/impact.py` compares the absolute close-to-close move on event

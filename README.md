@@ -170,6 +170,8 @@ calendar. Opt in from the scanner with
 `python scanner/run_scan.py --event-filter csv:event_filter/data/us_macro_events.csv`.
 See [event_filter/README.md](event_filter/README.md) and
 `python examples/event_filter_demo.py`.
+It also offers opt-in event-similarity criteria for analogue matching,
+applied only among AVERAGE days.
 
 ## Built with Grok
 

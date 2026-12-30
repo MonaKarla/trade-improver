@@ -110,6 +110,46 @@ def main() -> None:
     pipeline_part()
     print()
     impact_part()
+    print()
+    similarity_part()
+
+
+
+def similarity_part() -> None:
+    from event_filter.similarity import event_profile, rerank_by_event_similarity
+    from trade_improver.condor_usecase import run_usecase
+    from trade_improver.synthetic import SIMILARITY_WEIGHTS
+
+    data, calendar = load_feasibility_data(
+        ROOT / "data" / "sample" / "feasibility_ohlcv.csv",
+        ROOT / "data" / "sample" / "feasibility_events.csv",
+    )
+    idx = pd.DatetimeIndex(data.index)
+    today = len(idx) - 1
+    result = run_usecase(data, n_similar=50, years=5, calendar=calendar,
+                         similarity_weights=SIMILARITY_WEIGHTS)
+    analogues = [i for i, _ in result.similar]
+    events = bundled_macro_events().events()
+    event_filter = EventFilter(events)
+    profile = event_profile(idx[today], events, event_filter)
+    ranked = rerank_by_event_similarity(idx, today, analogues, events, event_filter)
+    print("=== 4. EVENT SIMILARITY AMONG AVERAGE DAYS (official dates) ===")
+    print(
+        f"   Today {idx[today]:%Y-%m-%d}: {'AVERAGE' if profile.is_average else 'SPECIAL'} day; "
+        f"nearest major event {profile.nearest_type}, {profile.phase} it, "
+        f"{profile.distance} trading days away"
+    )
+    print(
+        f"   Existing similar days: {len(analogues)}; AVERAGE days among them: {len(ranked)} "
+        f"(SPECIAL days dropped)"
+    )
+    print(f"   {'date':<12} {'score':>6}  {'type':>5} {'phase':>6} {'impact':>6} {'minor':>6}")
+    for i, score, b in ranked[:5]:
+        print(
+            f"   {idx[i]:%Y-%m-%d}  {score:>6.3f}  {b['nearest_event_type']:>5.2f} "
+            f"{b['phase']:>6.2f} {b['impact']:>6.2f} {b['minor_density']:>6.2f}"
+        )
+    print("   Weights are initial assumptions to be validated. Opt-in; default matching unchanged.")
 
 
 if __name__ == "__main__":
