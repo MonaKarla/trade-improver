@@ -67,6 +67,13 @@ class CondorSignal:
 
 GREEK_FEATURES = ("delta", "gamma", "theta", "vega")
 EVENT_FEATURES = ("days_to_next_event", "days_since_event")
+# Optional columns supplied by a market_context provider (opt-in).
+MARKET_CONTEXT_FEATURES = (
+    "ctx_fear_greed",
+    "ctx_small_cap_rotation",
+    "ctx_institutional_positioning",
+    "ctx_put_call_ratio",
+)
 ENRICHED_SIMILARITY_FEATURES = (
     SIMILARITY_FEATURES + GREEK_FEATURES + ("greed_index",) + EVENT_FEATURES
 )
@@ -130,6 +137,11 @@ def prepare_features(
         distances = event_distances(pd.DatetimeIndex(data.index), calendar)
         for c in EVENT_FEATURES:
             f[c] = distances[c].to_numpy()
+        # Optional market-context columns (see market_context/), used only as
+        # comparability dimensions. Absent by default, so nothing changes.
+        for c in MARKET_CONTEXT_FEATURES:
+            if c in data.columns:
+                f[c] = data[c].astype(float)
         # Complete the final, possibly partial month using known weekdays.
         last = pd.Timestamp(data.index[-1])
         month_end = last + pd.offsets.MonthEnd(0)

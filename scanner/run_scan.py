@@ -6,6 +6,7 @@ Usage (from the repository root):
     python scanner/run_scan.py
     python scanner/run_scan.py --top 20
     python scanner/run_scan.py --tos-csv chain.csv --underlying IWM --price 220.15
+    python scanner/run_scan.py --context simulated
 
 Without --tos-csv the script uses SyntheticChainProvider and prints a banner
 stating that the data is synthetic and the output is not trade advice.
@@ -25,6 +26,11 @@ ROOT = Path(__file__).resolve().parents[1]
 # does not shadow the scanner package.
 sys.path = [str(ROOT)] + [p for p in sys.path if p and Path(p).resolve() != ROOT / "scanner"]
 
+from market_context import (  # noqa: E402
+    SIMULATED_CONTEXT_BANNER,
+    SimulatedMarketContextProvider,
+    to_scanner_context,
+)
 from scanner import (  # noqa: E402
     SYNTHETIC_BANNER,
     MarketContext,
@@ -43,12 +49,27 @@ def main() -> None:
     parser.add_argument("--underlying", help="symbol, if the CSV does not contain it")
     parser.add_argument("--price", type=float, help="underlying price, if the CSV does not contain it")
     parser.add_argument("--as-of", type=date.fromisoformat, help="scan date YYYY-MM-DD for DTE")
+    parser.add_argument(
+        "--context", choices=("none", "simulated"), default="none",
+        help="market context for the bull-put vs bear-call tilt; 'simulated' uses "
+             "ARTIFICIAL numbers from market_context (default: none, neutral)",
+    )
+    parser.add_argument("--context-seed", type=int, default=20261230,
+                        help="seed for --context simulated")
     args = parser.parse_args()
+
+    if args.tos_csv and args.context == "simulated":
+        parser.error(
+            "refusing --context simulated together with --tos-csv: artificial context "
+            "must not tilt a scan of a real ThinkorSwim chain. Drop --context, or "
+            "supply real context values in code via MarketContext(...)."
+        )
 
     cfg = ScanConfig()
     # Market context is left neutral: no real sentiment, rotation or flow
     # numbers are available here, and the scanner never invents them.
     context = MarketContext()
+    snapshot = None
 
     if args.tos_csv:
         provider = TosCsvProvider(
@@ -58,10 +79,16 @@ def main() -> None:
     else:
         provider = SyntheticChainProvider()
 
+    if args.context == "simulated":
+        snapshot = SimulatedMarketContextProvider(seed=args.context_seed).snapshot(provider.as_of)
+        context = to_scanner_context(snapshot)
+
     candidates = scan(provider, cfg, context)
 
     if provider.is_synthetic:
         print(SYNTHETIC_BANNER)
+    if snapshot is not None and snapshot.is_simulated:
+        print(SIMULATED_CONTEXT_BANNER)
     print(
         f"Filters: P(OTM) >= {cfg.min_prob_otm:.0%} (approx. 1 - |short delta|), "
         f"net credit > {cfg.min_credit:.2f} ({cfg.credit_basis}: short bid - long ask), "
@@ -70,9 +97,19 @@ def main() -> None:
         f"per-leg OI >= {cfg.min_open_interest}, volume >= {cfg.min_volume}, "
         f"leg spread <= {cfg.max_leg_spread_abs:.2f} or <= {cfg.max_leg_spread_pct:.0%} of mid"
     )
+    if snapshot is None:
+        context_note = "neutral (not supplied)"
+    else:
+        context_note = (
+            f"SIMULATED ({snapshot.source}, as of {snapshot.as_of.isoformat()}): "
+            f"fear/greed {snapshot.fear_greed:.1f}, small-cap rotation "
+            f"{snapshot.small_cap_rotation:+.2f}, institutional positioning "
+            f"{snapshot.institutional_positioning:+.2f}, put/call {snapshot.put_call_ratio:.2f}; "
+            f"bias {context.bias():+.2f} (+ favors bull puts)"
+        )
     print(
         f"Sizing: round({cfg.target_total_risk:.0f} / max risk per spread), clamped to "
-        f"{cfg.min_contracts}-{cfg.max_contracts} contracts. Market context: neutral (not supplied)."
+        f"{cfg.min_contracts}-{cfg.max_contracts} contracts. Market context: {context_note}."
     )
     print(f"Candidates passing all filters: {len(candidates)}\n")
     print(format_table(candidates, args.top))
@@ -86,6 +123,9 @@ def main() -> None:
         print(SYNTHETIC_BANNER)
     elif getattr(provider, "skipped_rows", 0):
         print(f"\nRows skipped while reading the CSV: {provider.skipped_rows}")
+    if snapshot is not None and snapshot.is_simulated:
+        print()
+        print(SIMULATED_CONTEXT_BANNER)
 
 
 if __name__ == "__main__":

@@ -96,6 +96,8 @@ so waiting two days should win. The method recovers it cleanly:
 | `examples/spx_condor_usecase.py` | End-to-end run on real S&P 500 daily data. |
 | `examples/feasibility_demo.py` | End-to-end run on synthetic data, with charts. |
 | `examples/demo.py` | Minimal offline synthetic demo. |
+| `market_context/` | Dated market-context snapshots; simulated provider for now, adapters for the scanner and similarity step. |
+| `examples/market_context_demo.py` | Shows the simulated market context in both integrations. |
 | `tests/` | Unit tests for transforms, fills, look-ahead protection, and the use cases. |
 
 ## Run it
@@ -146,6 +148,17 @@ python scanner/run_scan.py --tos-csv chain.csv --underlying IWM --price 221.40
 
 The scanner logic is separate from its data feed. Feeder details, including
 the ThinkorSwim CSV format, are in [scanner/FEEDER_README.md](scanner/FEEDER_README.md).
+
+## Market context (simulated)
+
+`market_context/` defines a dated market-context snapshot (fear/greed,
+small-cap rotation, institutional positioning, put/call ratio) behind a small
+provider interface. For now the only provider is a seeded simulator with
+**artificial** numbers. It feeds the scanner's bull-put vs bear-call tilt
+(`python scanner/run_scan.py --context simulated`, refused with a real
+ThinkorSwim CSV) and, opt-in, the similarity step as extra comparability
+dimensions. See [market_context/README.md](market_context/README.md) and
+`python examples/market_context_demo.py`.
 
 ## Built with Grok
 

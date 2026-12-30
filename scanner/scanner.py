@@ -81,11 +81,14 @@ class MarketContext:
       strength as a fraction (e.g. +0.03 = small caps ahead by 3%).
     * ``put_call_ratio``: equity put/call ratio (about 0.7 typical; higher =
       more bearish hedging).
+    * ``institutional_positioning``: net institutional positioning, -1..+1
+      (positive = net long / adding exposure).
     """
 
     greed_fear: float | None = None
     small_vs_large_rel_strength: float | None = None
     put_call_ratio: float | None = None
+    institutional_positioning: float | None = None
 
     def bias(self) -> float:
         """Directional bias in [-1, 1]; positive = bullish (favors bull puts)."""
@@ -96,6 +99,8 @@ class MarketContext:
             parts.append(self.small_vs_large_rel_strength / 0.05)
         if self.put_call_ratio is not None:
             parts.append((0.7 - self.put_call_ratio) / 0.3)
+        if self.institutional_positioning is not None:
+            parts.append(self.institutional_positioning)
         if not parts:
             return 0.0
         return max(-1.0, min(1.0, sum(parts) / len(parts)))

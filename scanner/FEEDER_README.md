@@ -149,3 +149,6 @@ time you use a real file.
 4. `MarketContext` (greed/fear index, small-cap vs large-cap relative
    strength, put/call ratio) is filled only with real numbers supplied by the
    caller. Left empty, it is neutral and does not tilt bull puts vs bear calls.
+   `market_context/` can supply these values; its current provider is a
+   simulator with artificial numbers, enabled with `--context simulated` on
+   synthetic chains only (see `market_context/README.md`).
