@@ -251,7 +251,8 @@ class EventFilterConfig:
     widened by the buffers; otherwise it is AVERAGE. Only AVERAGE proceeds in
     the current pipeline.
 
-    Default (strict): every event at or above ``min_impact="high"`` is major
+    Default code values (named presets are in config/event_filter.json):
+    every event at or above ``min_impact="high"`` is major
     (``block_types=None``), checked over the full window from entry to
     exit/expiration (``horizon="full"``).
 
@@ -269,14 +270,17 @@ class EventFilterConfig:
     buffer_after_days: int = 0    # calendar days added after the horizon end
     horizon: str = "full"
     entry_window_days: int = 5
+    holding_trading_days: int = 9
 
     def __post_init__(self) -> None:
         if self.min_impact not in IMPACT_LEVELS:
             raise ValueError(f"min_impact must be one of {sorted(IMPACT_LEVELS)}")
         if self.buffer_before_days < 0 or self.buffer_after_days < 0:
             raise ValueError("buffers must be >= 0")
-        if self.horizon not in ("full", "entry"):
-            raise ValueError('horizon must be "full" or "entry"')
+        if self.horizon not in ("full", "entry", "day", "holding"):
+            raise ValueError('horizon must be "full", "entry", "day" or "holding"')
+        if self.holding_trading_days < 0:
+            raise ValueError("holding_trading_days must be >= 0")
         if self.entry_window_days < 0:
             raise ValueError("entry_window_days must be >= 0")
 
@@ -310,9 +314,28 @@ class FilterResult:
 
 
 class EventFilter:
-    def __init__(self, events: Iterable[Event], config: EventFilterConfig | None = None) -> None:
+    def __init__(
+        self,
+        events: Iterable[Event],
+        config: EventFilterConfig | None = None,
+        *,
+        mode: str | None = None,
+    ) -> None:
+        if config is not None and mode is not None:
+            raise ValueError("Pass either config or mode, not both.")
         self.events = sorted(events, key=lambda e: (e.date, e.type, e.ticker or ""))
-        self.config = config or EventFilterConfig()
+        self.mode = None
+        if mode is not None:
+            from .modes import get_mode
+            definition = get_mode(mode)
+            self.mode = definition.name
+            config = definition.config
+        if config is None:
+            # Mode-less filters keep the legacy day classification, using the
+            # settings of the fallback mode from the configuration file.
+            from .modes import get_mode
+            config = get_mode().config
+        self.config = config
 
     def _relevant(self, ticker: str | None, as_of: date | None) -> list[Event]:
         floor = IMPACT_LEVELS[self.config.min_impact]
@@ -333,6 +356,18 @@ class EventFilter:
         lo = window.entry - timedelta(days=self.config.buffer_before_days)
         if self.config.horizon == "entry":
             end = min(window.end, window.entry + timedelta(days=self.config.entry_window_days))
+        elif self.config.horizon == "day":
+            end = window.entry
+        elif self.config.horizon == "holding":
+            if self.config.holding_trading_days == 0:
+                end = window.entry
+            else:
+                shifted = np.busday_offset(
+                    np.datetime64(window.entry, "D"),
+                    self.config.holding_trading_days,
+                    roll="forward",
+                )
+                end = min(window.end, _as_date(shifted))
         else:
             end = window.end
         hi = end + timedelta(days=self.config.buffer_after_days)
@@ -446,6 +481,8 @@ def filter_candidates(
 
 AVERAGE = "average"
 SPECIAL = "special"
+# Trade-window length assumed for a day when only the day is given.
+EXPIRATION_CALENDAR_DAYS = 35
 
 
 @dataclass(frozen=True)
@@ -499,9 +536,17 @@ def classify_window(event_filter: EventFilter, window: TradeWindow) -> Classific
 def classify_day(
     event_filter: EventFilter, day: date, ticker: str | None = None
 ) -> Classification:
-    """Classify a single day using the configured buffers around it."""
+    """Classify a single day.
+
+    With a named mode, apply that mode to a trade window starting on the day
+    and lasting EXPIRATION_CALENDAR_DAYS. With a custom config, classify only
+    the day itself plus buffers (previous behavior).
+    """
     day = _as_date(day)
-    return classify_window(event_filter, TradeWindow(day, day, ticker, day.isoformat()))
+    end = day
+    if event_filter.mode is not None:
+        end = day + timedelta(days=EXPIRATION_CALENDAR_DAYS)
+    return classify_window(event_filter, TradeWindow(day, end, ticker, day.isoformat()))
 
 
 def route_windows(

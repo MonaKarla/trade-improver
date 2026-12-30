@@ -6,6 +6,7 @@ comparison, the seeded SIMULATED calendar. Option chains are SYNTHETIC.
 
 Usage (from the repository root):
     python examples/event_filter_demo.py
+    python examples/event_filter_demo.py --modes
 """
 
 from __future__ import annotations
@@ -104,7 +105,54 @@ def impact_part() -> None:
     print("   Baseline for comparison = days with no listed event. Descriptive only.")
 
 
+def modes_part() -> None:
+    from datetime import timedelta
+
+    from event_filter import TradeWindow, fallback_mode
+    from event_filter.compare import compare_modes, format_comparison
+    from event_filter.pipeline import average_only
+    from event_filter.similarity import event_profile, rerank_by_event_similarity
+
+    events = bundled_macro_events().events()
+    chains = SyntheticChainProvider()
+    scanner_windows = [candidate_window(c, chains.as_of) for c in scan(chains)]
+    data, _ = load_feasibility_data(
+        ROOT / "data" / "sample" / "feasibility_ohlcv.csv",
+        ROOT / "data" / "sample" / "feasibility_events.csv",
+    )
+    idx = pd.DatetimeIndex(data.index)
+    today = len(idx) - 1
+    cands = [
+        i for i in range(today)
+        if idx[i] >= idx[today] - pd.DateOffset(years=5) and i + 12 < today + 1
+    ]
+    history = []
+    for i in cands:
+        day = idx[i].date()
+        history.append(TradeWindow(day, day + timedelta(days=35)))
+    print("=== NAMED EVENT MODES (official dates) ===")
+    print("Current scanner candidates:")
+    print(format_comparison(compare_modes(scanner_windows, events)))
+    print("Historical candidate days:")
+    print(format_comparison(compare_modes(history, events)))
+    print(f"   These are alternative configurations; none is ranked. Fallback: {fallback_mode()}.")
+    print("   Scanner: add --event-mode NAME to --event-filter to select one.")
+    mode = "entry_window"
+    f = EventFilter(events)
+    kept, _ = average_only(idx, cands, f, mode=mode)
+    profile = event_profile(idx[today], events, f, mode=mode)
+    ranked = rerank_by_event_similarity(idx, today, cands, events, f, mode=mode)
+    print(
+        f"   Consistency check for {mode}: pipeline keeps {len(kept)} historical days; "
+        f"today is {'AVERAGE' if profile.is_average else 'SPECIAL'}; "
+        f"similarity keeps {len(ranked)}."
+    )
+
+
 def main() -> None:
+    if "--modes" in sys.argv[1:]:
+        modes_part()
+        return
     scanner_part()
     print()
     pipeline_part()

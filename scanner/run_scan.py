@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -35,8 +36,13 @@ from event_filter import (  # noqa: E402
     EventFilterConfig,
     SimulatedEventProvider,
     candidate_window,
+    fallback_mode,
     filter_candidates,
+    get_mode,
+    list_modes,
+    load_modes,
 )
+from event_filter.compare import compare_modes, format_comparison  # noqa: E402
 from market_context import (  # noqa: E402
     SIMULATED_CONTEXT_BANNER,
     SimulatedMarketContextProvider,
@@ -70,27 +76,76 @@ def main() -> None:
     parser.add_argument(
         "--event-filter", default=None, metavar="simulated|csv:PATH",
         help="classify candidates as AVERAGE or SPECIAL by scheduled events and keep "
-             "only AVERAGE (strict default: any high-impact event in the window from "
-             "the scan date to expiration makes a candidate SPECIAL)",
+             "only AVERAGE",
     )
     parser.add_argument(
-        "--event-policy", choices=("strict", "fomc-earnings"), default="strict",
-        help="strict: every high-impact event makes a candidate SPECIAL; "
-             "fomc-earnings: only FOMC and single-stock earnings do, CPI/NFP warn",
+        "--event-mode", default=None, metavar="NAME",
+        help="named event-filter mode from config/event_filter.json ("
+             + ", ".join(m.name for m in list_modes())
+             + f"); if omitted, fallback is {fallback_mode()}",
     )
     parser.add_argument(
-        "--event-horizon", choices=("full", "entry"), default="full",
-        help="full: check entry..expiration; entry: check only the entry neighborhood",
+        "--event-modes-file", type=Path, metavar="PATH",
+        help="additional JSON file of event modes (registered before selecting a mode)",
     )
     parser.add_argument(
-        "--event-entry-days", type=int, default=5,
-        help="calendar days after entry checked with --event-horizon entry (default 5)",
+        "--list-event-modes", action="store_true",
+        help="list available event modes and exit",
     )
-    parser.add_argument("--event-buffer-before", type=int, default=0,
+    parser.add_argument(
+        "--compare-event-modes", nargs="?", const="all", default=None,
+        metavar="all|NAME,NAME",
+        help="with --event-filter: print AVERAGE/SPECIAL counts for several modes "
+             "(default: all) side by side",
+    )
+    parser.add_argument(
+        "--event-policy", choices=("strict", "fomc-earnings"), default=None,
+        help="legacy override, maps to a mode: strict = full_to_expiration; "
+             "fomc-earnings = fomc_earnings",
+    )
+    parser.add_argument(
+        "--event-horizon", choices=("full", "entry"), default=None,
+        help="override the selected mode's horizon: full = entry..expiration; "
+             "entry = only the entry neighborhood",
+    )
+    parser.add_argument(
+        "--event-entry-days", type=int, default=None,
+        help="override: calendar days after entry checked with --event-horizon entry",
+    )
+    parser.add_argument("--event-buffer-before", type=int, default=None,
                         help="calendar days before entry added to the window")
-    parser.add_argument("--event-buffer-after", type=int, default=0,
+    parser.add_argument("--event-buffer-after", type=int, default=None,
                         help="calendar days after expiration added to the window")
     args = parser.parse_args()
+
+    if args.event_modes_file is not None:
+        try:
+            load_modes(args.event_modes_file)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+    if args.list_event_modes:
+        for m in list_modes():
+            mark = " (fallback)" if m.name == fallback_mode() else ""
+            print(f"{m.name}{mark}: {m.description}")
+        return
+    if args.event_mode is not None:
+        try:
+            get_mode(args.event_mode)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if args.event_policy is not None:
+            parser.error("use either --event-mode or --event-policy, not both")
+    if args.event_filter is None and (
+        args.event_mode is not None or args.compare_event_modes is not None
+    ):
+        parser.error("--event-mode and --compare-event-modes require --event-filter")
+    if args.compare_event_modes is not None and args.compare_event_modes != "all":
+        try:
+            for name in args.compare_event_modes.split(","):
+                if name.strip():
+                    get_mode(name.strip())
+        except ValueError as exc:
+            parser.error(str(exc))
 
     if args.event_filter is not None and not (
         args.event_filter == "simulated" or args.event_filter.startswith("csv:")
@@ -133,6 +188,7 @@ def main() -> None:
     event_provider = None
     event_filter = None
     rejected_events: list = []
+    comparison = None
     if args.event_filter is not None:
         if args.event_filter == "simulated":
             tickers = sorted({c.underlying for c in candidates})
@@ -144,13 +200,31 @@ def main() -> None:
                 "refusing a simulated event calendar together with --tos-csv: artificial "
                 "event dates must not filter a scan of a real ThinkorSwim chain."
             )
-        buffers = dict(buffer_before_days=args.event_buffer_before,
-                       buffer_after_days=args.event_buffer_after,
-                       horizon=args.event_horizon,
-                       entry_window_days=args.event_entry_days)
-        policy = (EventFilterConfig(**buffers) if args.event_policy == "strict"
-                  else EventFilterConfig.fomc_earnings_only(**buffers))
-        event_filter = EventFilter(event_provider.events(), policy)
+        try:
+            policy = resolve_event_config(args)
+        except ValueError as exc:
+            parser.error(str(exc))
+        mode_name = selected_event_mode(args)
+        overrides = any(
+            v is not None
+            for v in (args.event_horizon, args.event_entry_days,
+                      args.event_buffer_before, args.event_buffer_after)
+        )
+        if overrides:
+            event_filter = EventFilter(event_provider.events(), policy)
+        else:
+            event_filter = EventFilter(event_provider.events(), mode=mode_name)
+        # Print the mode only when the caller named one, keeping legacy output.
+        if args.event_mode is not None:
+            event_filter.mode = mode_name + (" (with overrides)" if overrides else "")
+        else:
+            event_filter.mode = None
+        if args.compare_event_modes is not None:
+            comparison = compare_modes(
+                [candidate_window(c, provider.as_of) for c in candidates],
+                event_provider.events(),
+                args.compare_event_modes,
+            )
         candidates, rejected_events = filter_candidates(candidates, provider.as_of, event_filter)
 
     if provider.is_synthetic:
@@ -191,6 +265,10 @@ def main() -> None:
     if event_filter is not None:
         print(format_event_filter(event_filter, event_provider, rejected_events,
                                   len(candidates), provider.as_of, candidates))
+    if comparison is not None:
+        print("EVENT MODE COMPARISON (same candidates before event filtering)")
+        print(format_comparison(comparison))
+        print("   No mode is ranked; the table shows how many candidates each mode excludes.\n")
     print(format_table(candidates, args.top))
     print(
         "\nCredit = net credit per spread on the chosen basis; MidCr = short mid - long mid; "
@@ -210,15 +288,47 @@ def main() -> None:
         print(SIMULATED_EVENTS_BANNER)
 
 
+def selected_event_mode(args) -> str:
+    if args.event_mode is not None:
+        return args.event_mode
+    if args.event_policy == "fomc-earnings":
+        return "fomc_earnings"
+    if args.event_policy == "strict":
+        return "full_to_expiration"
+    return fallback_mode()
+
+
+def resolve_event_config(args) -> EventFilterConfig:
+    overrides = {}
+    if args.event_horizon is not None:
+        overrides["horizon"] = args.event_horizon
+    if args.event_entry_days is not None:
+        overrides["entry_window_days"] = args.event_entry_days
+    if args.event_buffer_before is not None:
+        overrides["buffer_before_days"] = args.event_buffer_before
+    if args.event_buffer_after is not None:
+        overrides["buffer_after_days"] = args.event_buffer_after
+    return replace(get_mode(selected_event_mode(args)).config, **overrides)
+
+
 def format_event_filter(event_filter, event_provider, rejected, kept_count, as_of, kept) -> str:
     cfg = event_filter.config
     major = "every event at/above min impact" if cfg.block_types is None else "/".join(cfg.block_types)
-    horizon = ("entry..expiration" if cfg.horizon == "full"
-               else f"entry neighborhood (entry..entry+{cfg.entry_window_days} days)")
+    if cfg.horizon == "full":
+        horizon = "entry..expiration"
+    elif cfg.horizon == "day":
+        horizon = "entry day"
+    elif cfg.horizon == "holding":
+        horizon = f"holding period (entry..entry+{cfg.holding_trading_days} trading days)"
+    else:
+        horizon = f"entry neighborhood (entry..entry+{cfg.entry_window_days} days)"
     total = len(rejected) + kept_count
+    mode = getattr(event_filter, "mode", None)
     lines = [
         f"EVENT FILTER ({event_provider.source}{', SIMULATED' if event_provider.is_simulated else ''}), "
-        f"scan date {as_of.isoformat()}: SPECIAL if {major} in {horizon}; "
+        f"scan date {as_of.isoformat()}: "
+        + (f"mode {mode}: " if mode else "")
+        + f"SPECIAL if {major} in {horizon}; "
         f"warns {'/'.join(cfg.warn_types) or 'none'}; min impact {cfg.min_impact}; "
         f"buffers -{cfg.buffer_before_days}/+{cfg.buffer_after_days} days",
         f"   AVERAGE: {kept_count} of {total}; SPECIAL: {len(rejected)} of {total} "

@@ -40,7 +40,14 @@ from typing import Iterable, Sequence
 import numpy as np
 import pandas as pd
 
-from .events import IMPACT_LEVELS, Event, EventFilter, TradeWindow, _as_date, classify_window
+from .events import (
+    IMPACT_LEVELS,
+    Event,
+    EventFilter,
+    _as_date,
+    classify_day,
+)
+from .modes import select_mode
 
 DEFAULT_WEIGHTS: dict[str, float] = {
     "nearest_event_type": 1.0,
@@ -82,16 +89,17 @@ def event_profile(
     event_filter: EventFilter,
     config: EventSimilarityConfig | None = None,
     ticker: str | None = None,
+    *,
+    mode: str | None = None,
 ) -> EventProfile:
     """Describe one day's event setting using only events known by ``day``."""
     cfg = config or EventSimilarityConfig()
+    event_filter = select_mode(event_filter, mode)
     day = _as_date(day)
     end = day + timedelta(days=cfg.window_calendar_days)
-    # Regime of the DAY: the day itself plus the filter's buffers. Whether the
-    # trade window is AVERAGE or SPECIAL is decided by the router beforehand.
-    is_average = classify_window(
-        event_filter, TradeWindow(day, day, ticker, day.isoformat())
-    ).is_average
+    # A named mode gates on the same trade window as the pipeline. Without a
+    # mode, keep the previous day-only gate.
+    is_average = classify_day(event_filter, day, ticker).is_average
 
     known = [e for e in events if e.applies_to(ticker) and e.known_by(day)]
     floor = IMPACT_LEVELS[event_filter.config.min_impact]
@@ -167,6 +175,8 @@ def rerank_by_event_similarity(
     event_filter: EventFilter,
     config: EventSimilarityConfig | None = None,
     ticker: str | None = None,
+    *,
+    mode: str | None = None,
 ) -> list[tuple[int, float, dict[str, float]]]:
     """Score analogue days against ``today`` by event similarity, best first.
 
@@ -176,6 +186,7 @@ def rerank_by_event_similarity(
     Ties keep the original order.
     """
     cfg = config or EventSimilarityConfig()
+    event_filter = select_mode(event_filter, mode)
     index = pd.DatetimeIndex(index)
     events = list(events)
     target = event_profile(index[today], events, event_filter, cfg, ticker)

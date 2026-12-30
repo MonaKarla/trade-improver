@@ -1,0 +1,54 @@
+{
+  "fallback_mode": "full_to_expiration",
+  "modes": {
+    "event_day": {
+      "description": "SPECIAL if any high-impact event falls on the entry day itself.",
+      "config": {
+        "horizon": "day"
+      }
+    },
+    "entry_window": {
+      "description": "SPECIAL if any high-impact event falls from entry through 5 calendar days after entry, not past expiration.",
+      "config": {
+        "horizon": "entry",
+        "entry_window_days": 5
+      }
+    },
+    "holding_period": {
+      "description": "SPECIAL if any high-impact event falls from entry through 9 trading days after entry (the pipeline's default exit), not past expiration.",
+      "config": {
+        "horizon": "holding",
+        "holding_trading_days": 9
+      }
+    },
+    "full_to_expiration": {
+      "description": "SPECIAL if any high-impact event falls between entry and expiration.",
+      "config": {
+        "horizon": "full"
+      }
+    },
+    "fomc_only": {
+      "description": "SPECIAL if a high-impact FOMC decision falls between entry and expiration.",
+      "config": {
+        "horizon": "full",
+        "block_types": [
+          "FOMC"
+        ]
+      }
+    },
+    "fomc_earnings": {
+      "description": "SPECIAL if FOMC or the underlying's own earnings fall between entry and expiration; CPI and the jobs report are warnings.",
+      "config": {
+        "horizon": "full",
+        "block_types": [
+          "FOMC",
+          "EARNINGS"
+        ],
+        "warn_types": [
+          "CPI",
+          "NFP"
+        ]
+      }
+    }
+  }
+}

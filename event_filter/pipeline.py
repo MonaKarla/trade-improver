@@ -14,6 +14,7 @@ import pandas as pd
 
 from .events import (
     AVERAGE,
+    EXPIRATION_CALENDAR_DAYS,
     SPECIAL,
     Classification,
     EventFilter,
@@ -22,6 +23,7 @@ from .events import (
     _as_date,
     classify_window,
 )
+from .modes import select_mode
 
 
 def filter_candidate_days(
@@ -32,6 +34,7 @@ def filter_candidate_days(
     horizon_calendar_days: int | None = None,
     horizon_trading_days: int | None = None,
     ticker: str | None = None,
+    mode: str | None = None,
 ) -> tuple[list[int], list[tuple[int, WindowCheck]]]:
     """Split positional candidate days into (kept, [(day, check) rejected]).
 
@@ -39,6 +42,9 @@ def filter_candidate_days(
     ``horizon_calendar_days``, or plus ``horizon_trading_days`` rows of
     ``index`` (the observed trading calendar). Give exactly one horizon.
     """
+    event_filter = select_mode(event_filter, mode)
+    if event_filter.mode is not None and horizon_calendar_days is None and horizon_trading_days is None:
+        horizon_calendar_days = EXPIRATION_CALENDAR_DAYS
     if (horizon_calendar_days is None) == (horizon_trading_days is None):
         raise ValueError("Give exactly one of horizon_calendar_days or horizon_trading_days")
     index = pd.DatetimeIndex(index)
@@ -65,8 +71,10 @@ def event_distance_columns(
     ticker: str | None = None,
     *,
     blocking_only: bool = True,
+    mode: str | None = None,
 ) -> pd.DataFrame:
     """days_to_next_event / days_since_event from this calendar, for similarity."""
+    event_filter = select_mode(event_filter, mode)
     index = pd.DatetimeIndex(index)
     pairs = event_filter.event_distances(list(index), ticker, blocking_only=blocking_only)
     return pd.DataFrame(
@@ -99,12 +107,16 @@ def classify_days(
     horizon_calendar_days: int | None = None,
     horizon_trading_days: int | None = None,
     ticker: str | None = None,
+    mode: str | None = None,
 ) -> list[tuple[int, Classification]]:
     """Classify positional days/candidate days as AVERAGE or SPECIAL.
 
     With no horizon the day itself is classified (plus buffers). Give at most
     one horizon to classify the trade window starting on that day.
     """
+    event_filter = select_mode(event_filter, mode)
+    if event_filter.mode is not None and horizon_calendar_days is None and horizon_trading_days is None:
+        horizon_calendar_days = EXPIRATION_CALENDAR_DAYS
     if horizon_calendar_days is not None and horizon_trading_days is not None:
         raise ValueError("Give at most one horizon")
     index = pd.DatetimeIndex(index)

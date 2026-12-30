@@ -58,6 +58,9 @@ either the full window (`horizon="full"`) or only the entry neighborhood
 (`horizon="entry"`: entry through entry + `entry_window_days`), and is widened
 by `buffer_before_days` / `buffer_after_days` (calendar days).
 
+Two further horizons are used by named modes: `day` (the entry day only) and
+`holding` (entry through entry + `holding_trading_days` weekdays).
+
 A window is SPECIAL if a major event falls inside the checked horizon, applies
 to the ticker, is at or above `min_impact`, and was known by the entry date.
 Otherwise it is AVERAGE. A single day is classified as a window from that day
@@ -115,6 +118,69 @@ official dates):
 | strict, window to expiration (35 calendar days) | 1290 of 1293 |
 | FOMC/earnings only, window to expiration | 1011 of 1293 |
 
+## Selectable modes
+
+Modes are named presets defined in [../config/event_filter.json](../config/event_filter.json).
+Each has a description and a `config` object with the fields of
+`EventFilterConfig`. None of these modes is the recommended rule; they are
+alternatives to compare. List the current definitions with
+`python scanner/run_scan.py --list-event-modes`.
+
+| Mode | SPECIAL when |
+| --- | --- |
+| `event_day` | Any high-impact event falls on the entry day. |
+| `entry_window` | Any high-impact event falls within 5 calendar days after entry, including entry. |
+| `holding_period` | Any high-impact event falls within 9 weekdays after entry, including entry. |
+| `full_to_expiration` | Any high-impact event falls between entry and expiration. |
+| `fomc_only` | A high-impact FOMC decision falls between entry and expiration. |
+| `fomc_earnings` | FOMC or the underlying's earnings fall between entry and expiration; CPI and NFP warn. |
+
+Use the same mode name everywhere:
+
+```python
+from event_filter import EventFilter
+
+f = EventFilter(events, mode="entry_window")
+kept, special = average_only(index, days, f)          # pipeline hook
+profile = event_profile(day, events, f)               # similarity gate
+ranked = rerank_by_event_similarity(index, today, days, events, f)
+```
+
+The pipeline hooks, `event_profile` and `rerank_by_event_similarity` also
+accept `mode="entry_window"`. With a named mode and no explicit horizon, a day
+starts a window of 35 calendar days to expiration. Short horizons are capped
+at expiration. Holding periods count weekdays, not exchange holidays.
+
+```bash
+python scanner/run_scan.py --event-filter csv:event_filter/data/us_macro_events.csv --event-mode entry_window
+python scanner/run_scan.py --event-filter csv:event_filter/data/us_macro_events.csv --compare-event-modes
+python scanner/run_scan.py --event-filter simulated --compare-event-modes event_day,fomc_only
+python examples/event_filter_demo.py --modes
+```
+In Python, `event_filter.compare.compare_modes(windows, events, modes=None)`
+returns the AVERAGE and SPECIAL counts for each mode on the same windows.
+
+To add or change a mode, edit the configuration file. Omit fields to use the
+defaults of `EventFilterConfig`, or set `based_on` to an earlier mode to copy
+its settings. New modes can also be registered in Python with
+`register_mode(name, EventFilterConfig(...), description)`.
+`load_modes(path)` adds modes from a file; `load_modes(path, reset=True)`
+replaces the registry. The scanner's `--event-modes-file PATH` adds modes from
+another file. To use a different complete configuration, set
+`TRADE_IMPROVER_CONFIG_EVENT_FILTER=PATH`. Unknown fields and invalid values
+are errors.
+
+**Fallback.** Event filtering itself remains opt-in. When it is enabled without
+a mode, `fallback_mode` in the configuration file is used; it is set to
+`full_to_expiration`, matching the previous strict default. Existing calls
+that do not select a mode keep their previous day-level behavior: the pipeline
+and similarity hooks classify only the day itself (plus buffers) when no
+horizon is given. Select `mode="full_to_expiration"` to apply that mode's
+window consistently to days too. An explicit `EventFilterConfig` can still be
+passed to `EventFilter`. Legacy scanner flags `--event-policy strict` and
+`--event-policy fomc-earnings` select `full_to_expiration` and `fomc_earnings`;
+the older horizon and buffer flags override the selected mode.
+
 ## Pipeline hook
 
 `event_filter/pipeline.py`:
@@ -157,7 +223,7 @@ event types inside the window.
 
 | Criterion | Similarity |
 | --- | --- |
-| `regime` | Hard gate: 0 if either day is SPECIAL (the day itself plus buffers). |
+| `regime` | Hard gate: 0 if either day is SPECIAL under the selected mode (without a mode: the day itself plus buffers). |
 | `nearest_event_type` | 1 if the nearest major event (previous or next) has the same type. |
 | `phase` | Same side of the nearest major event (before vs after), times `1 / (1 + gap / 5)` for the trading-day distance gap. |
 | `impact` | 1 if the nearest major event has the same impact level. |
