@@ -132,6 +132,21 @@ exit follows a fixed horizon rather than true expiration. Any real evaluation
 needs historical option quotes, point-in-time sentiment, realistic costs, and
 out-of-sample and regime checks.
 
+## Spread-selling scanner
+
+`scanner/` holds a screener for bull put and bear call credit spreads to sell:
+P(both legs OTM) >= 75% (approximated as `1 - |short delta|`), net credit >
+$0.60, DTE 15-40, underlying $80-250 with a ranking boost for mini-index ETFs,
+liquidity gates, and sizing to about $4,000 total risk in 3-4 contracts.
+
+```bash
+python scanner/run_scan.py                                   # SYNTHETIC chains, not trade advice
+python scanner/run_scan.py --tos-csv chain.csv --underlying IWM --price 221.40
+```
+
+The scanner logic is separate from its data feed. Feeder details, including
+the ThinkorSwim CSV format, are in [scanner/FEEDER_README.md](scanner/FEEDER_README.md).
+
 ## Built with Grok
 
 - **Development:** scaffolded with Grok Bot; further development planned with
