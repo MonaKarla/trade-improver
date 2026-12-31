@@ -1,0 +1,11 @@
+{
+  "mode": "rolling",
+  "train_days": 504,
+  "test_days": 63,
+  "gap_days": 12,
+  "n_similar": 50,
+  "min_analogues": 10,
+  "null_check": "shuffle_choice",
+  "null_samples": 2000,
+  "seed": 7
+}

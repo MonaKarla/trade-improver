@@ -331,6 +331,29 @@ class UseCaseResult:
     candidate_days: int
 
 
+def select_shift(table: pd.DataFrame) -> Action:
+    """Consistency rule used to pick one shift from a table of past-signal outcomes.
+
+    An action must beat the unchanged signal on a majority of the past signals
+    AND improve the mean modeled P&L. Among those, pick the highest
+    "beat unchanged" share, then the highest mean P&L, then the simplest.
+    Returns UNCHANGED when no action qualifies.
+    """
+    base_mean = float(table.loc[table["action"] == "unchanged", "mean_pnl"].iloc[0])
+    eligible = table[
+        (table["action"] != "unchanged")
+        & (table["beat_unchanged"] > _CONFIG["min_beat_unchanged"])
+        & (table["mean_pnl"] > base_mean)
+    ]
+    if eligible.empty:
+        return UNCHANGED
+    ranked = sorted(
+        (row for _, row in eligible.iterrows()),
+        key=lambda r: (-r["beat_unchanged"], -r["mean_pnl"], r["_action"].complexity),
+    )
+    return ranked[0]["_action"]
+
+
 def run_usecase(
     raw: pd.DataFrame,
     *,
@@ -387,25 +410,7 @@ def run_usecase(
         )
     table = pd.DataFrame(rows)
 
-    # Consistency rule: an action must beat the unchanged signal on a majority of
-    # the past signals AND improve the mean modeled P&L. Among those, pick the
-    # highest "beat unchanged" share, then the highest mean P&L, then the simplest.
-    decision: Action | None = None
-    if signals:
-        base_mean = float(table.loc[table["action"] == "unchanged", "mean_pnl"].iloc[0])
-        eligible = table[
-            (table["action"] != "unchanged")
-            & (table["beat_unchanged"] > _CONFIG["min_beat_unchanged"])
-            & (table["mean_pnl"] > base_mean)
-        ]
-        if not eligible.empty:
-            ranked = sorted(
-                (row for _, row in eligible.iterrows()),
-                key=lambda r: (-r["beat_unchanged"], -r["mean_pnl"], r["_action"].complexity),
-            )
-            decision = ranked[0]["_action"]
-        else:
-            decision = UNCHANGED
+    decision = select_shift(table) if signals else None
     return UseCaseResult(
         today_signal, today_scanned, similar, signals, table, decision, len(candidates)
     )

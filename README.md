@@ -43,7 +43,7 @@ The sentiment dimension is used **only to make days comparable** — to find
 historical days whose news backdrop looked like today's — not to predict an
 event's impact.
 
-## Two runnable demos
+## Runnable demos
 
 ### 1. Real index data — `examples/spx_condor_usecase.py`
 
@@ -55,6 +55,52 @@ best shift barely beats leaving the signal unchanged (modeled P&L +2.85 vs
 That is the expected state for a first skeleton, and it is the point: the loop
 runs on real data, and the parts that matter (richer similarity, real option
 quotes, out-of-sample testing) are where the work goes next.
+
+### 3. Walk-forward out-of-sample check — `examples/walk_forward_spx.py`
+
+The 56% above is in-sample: each shift is scored on the same matched days that
+were used to pick it. The walk-forward check scores the choice on later days.
+Trading days are split with `sklearn.model_selection.TimeSeriesSplit` into
+successive folds, each with a training window (rolling, 504 trading days by
+default, or expanding), a gap of 12 trading days so every training trade is
+closed before the test window starts, and the next 63-day test window. For each
+test day with a condor signal, analogues come only from the training window and
+only from days strictly before the test day; the shift is picked with the same
+consistency rule and then applied to that test day's own signal.
+
+Result on real SPX data, rolling mode, 653 test signals from 2023-09-25 to
+2026-12-09, modeled prices:
+
+| | Beat unchanged | Mean modeled P&L |
+| --- | --- | --- |
+| Shift chosen walk-forward | 63.9% | +0.64 |
+| Unchanged signal | — | −0.18 |
+| Shuffled-choice null (same shifts, random test days) | 58.1% | difference +0.01 |
+| Always `strike_up` (best fixed beat rate, hindsight) | 64.0% | difference +0.11 |
+| Always `wait_2d+strike_up` (best fixed mean difference, hindsight) | 42.0% | difference +0.19 |
+
+The mean difference of chosen minus unchanged is +0.81 per share (bootstrap 95%
+CI +0.58 to +1.08), and the shuffled-choice null gives p = 0.0005. Expanding
+mode gives 65.1% and +0.96.
+
+**Plain reading: this does not show that analogue matching picks the right
+shift.** Always moving the strikes up beats unchanged on 64.0% of the same
+days, the same as the chosen shift. Most of the gain in mean P&L comes from the
+261 days where the rule chose a limit shift: on those days the unchanged trade
+averaged −2.89, and a limit order that does not fill has P&L 0, which counts as
+beating it. On the 392 days without a limit shift the mean difference is only
++0.11, the same as always using `strike_up`. So the out-of-sample result is
+mostly "shift strikes up, and sometimes use a limit order that skips losing
+trades", not evidence that similar days identify the best shift. Consecutive
+daily signals overlap, and all prices are modeled.
+
+```bash
+PYTHONPATH=src python examples/walk_forward_spx.py                 # rolling (default)
+PYTHONPATH=src python examples/walk_forward_spx.py --mode expanding
+PYTHONPATH=src python examples/walk_forward_spx.py --null-check random_shift
+```
+
+Settings are in [config/walk_forward.json](config/walk_forward.json).
 
 ### 2. Synthetic feasibility demo — `examples/feasibility_demo.py`
 
@@ -90,6 +136,7 @@ so waiting two days should win. The method recovers it cleanly:
 | `src/trade_improver/sentiment.py` | Interface for scoring text with the Grok API (currently a stub). |
 | `src/trade_improver/analogues.py` | In-memory state→action→outcome store and weighted nearest-neighbour matching. |
 | `src/trade_improver/backtest.py` | Chronological walk-forward harness across entry, adjustment, exit. |
+| `src/trade_improver/walk_forward.py` | Walk-forward out-of-sample evaluation of the condor shift choice, with null and fixed-shift baselines. |
 | `src/trade_improver/condor_usecase.py` | Iron-condor builder, similarity search, scanner, shift simulation, report. |
 | `src/trade_improver/synthetic.py` | Synthetic data generator with a planted, labeled pattern. |
 | `src/trade_improver/feasibility_charts.py` | Charts for the feasibility demo. |
@@ -111,6 +158,7 @@ python -m pip install -r requirements.txt
 
 PYTHONPATH=src python examples/spx_condor_usecase.py   # real index data
 PYTHONPATH=src python examples/feasibility_demo.py      # synthetic + charts
+PYTHONPATH=src python examples/walk_forward_spx.py      # walk-forward out-of-sample check
 python -m unittest discover -s tests -v                 # tests
 ```
 
