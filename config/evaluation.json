@@ -1,0 +1,7 @@
+{
+  "bootstrap_samples": 5000,
+  "block_length": 9,
+  "confidence": 0.95,
+  "spaced_step": 9,
+  "random_seed": 7
+}
