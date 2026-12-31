@@ -16,6 +16,7 @@ contain the previous default values.
 | `synthetic.json` | Synthetic data generation and the similarity weights used by the feasibility examples. |
 | `event_sources.json` | Event calendar for the SPX similarity (none, simulated or real FOMC/CPI dates), optional real VIX close, and their similarity weights. |
 | `walk_forward.json` | Walk-forward out-of-sample evaluation: rolling or expanding mode, window sizes, gap, analogue counts, and the null check. |
+| `execution.json` | Execution and fill model for condor entries: mid-price fills or a realistic model with a modeled bid/ask spread, per-contract commissions, a fill window, trade-through for resting limits, and combo or independent leg fills. |
 
 Settings are read when the modules are imported. Edit a file and restart the
 program. Explicit function arguments and CLI options take precedence.

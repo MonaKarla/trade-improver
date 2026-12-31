@@ -297,13 +297,26 @@ def simulate_entry_shift(
     *,
     limit_step: float = LIMIT_STEP,
     strike_step: float = STRIKE_STEP,
+    execution=None,
 ) -> tuple[float, bool]:
     """Model one entry shift of a past signal. Returns (P&L per share, filled).
 
     Same conventions as backtest.py: enter at the close of t + 1 + delay if the
     modeled credit meets the limit, otherwise no trade (P&L 0); close at the
     close of t + DEFAULT_EXIT. Toy costs per leg on open and close.
+
+    execution: optional execution.ExecutionConfig. None or model="mid" keeps
+    the behavior above. model="realistic" uses the spread, commission and
+    trade-through fill rules in execution.py; "filled" is then True only if
+    every leg filled.
     """
+    if execution is not None and execution.model == "realistic":
+        from .execution import simulate_realistic_entry
+
+        res = simulate_realistic_entry(
+            data, signal, action, execution, limit_step=limit_step, strike_step=strike_step
+        )
+        return res.pnl, res.filled
     t = signal.day
     seed = signal.trade
     order = apply_action(seed, action, limit_step=limit_step, strike_step=strike_step)

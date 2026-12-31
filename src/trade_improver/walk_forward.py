@@ -141,12 +141,12 @@ class WalkForwardResult:
     config: dict = field(default_factory=dict)
 
 
-def _outcome_table(priced, signals, actions):
+def _outcome_table(priced, signals, actions, execution=None):
     pnl = pd.DataFrame(index=sorted(signals), columns=[a.name for a in actions], dtype=float)
     fill = pnl.copy()
     for day, signal in signals.items():
         for action in actions:
-            p, f = simulate_entry_shift(priced, signal, action)
+            p, f = simulate_entry_shift(priced, signal, action, execution=execution)
             pnl.at[day, action.name] = p
             fill.at[day, action.name] = float(f)
     return pnl, fill
@@ -181,8 +181,14 @@ def run_walk_forward_eval(
     calendar: MarketCalendar | None = None,
     similarity_weights: dict[str, float] | None = None,
     extra_features: pd.DataFrame | None = None,
+    execution=None,
 ) -> WalkForwardResult:
-    """Choose a shift for each test day from earlier days only, then score it."""
+    """Choose a shift for each test day from earlier days only, then score it.
+
+    execution: optional execution.ExecutionConfig used for every outcome, both
+    the analogue outcomes that pick the shift and the test-day outcomes that
+    score it. None keeps the original mid-price fills.
+    """
     if calendar is not None and similarity_weights is None:
         raise ValueError("Provide similarity_weights together with calendar.")
     if gap_days < FINAL_EXIT:
@@ -207,7 +213,7 @@ def run_walk_forward_eval(
             s = scan_condor(priced, features, i)
             if s is not None:
                 signals[i] = s
-    pnl, fill = _outcome_table(priced, signals, actions)
+    pnl, fill = _outcome_table(priced, signals, actions, execution)
 
     rows = []
     for fold in folds:
@@ -248,7 +254,8 @@ def run_walk_forward_eval(
     return WalkForwardResult(
         decisions, folds, summary, pnl,
         {"mode": mode, "train_days": train_days, "test_days": test_days, "gap_days": gap_days,
-         "n_similar": n_similar, "min_analogues": min_analogues},
+         "n_similar": n_similar, "min_analogues": min_analogues,
+         "execution": "mid" if execution is None else execution.model},
     )
 
 
