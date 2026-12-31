@@ -310,7 +310,7 @@ PYTHONPATH=src python examples/feasibility_demo.py      # synthetic + charts
 PYTHONPATH=src python examples/walk_forward_spx.py      # walk-forward out-of-sample check
 PYTHONPATH=src python examples/event_source_spx.py --compare   # none / simulated / real events
 python -m pip install -r requirements-dev.txt          # pinned test and lint tools
-python -m pytest -q                                     # tests (also run in GitHub Actions)
+python -m pytest -q                                     # tests
 python -m ruff check .                                  # lint
 ```
 
