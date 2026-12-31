@@ -11,7 +11,7 @@ from math import erf, exp, log, pi, sqrt
 
 import pandas as pd
 
-from .actions import Trade
+from .actions import Leg, Trade
 
 
 @dataclass(frozen=True)

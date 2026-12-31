@@ -161,6 +161,116 @@ PYTHONPATH=src python examples/event_source_spx.py --compare
 PYTHONPATH=src python examples/event_source_spx.py --event-source real --vix fred
 ```
 
+## Current results & limitations
+
+Short version: **the improver does not yet beat a trivial baseline.** Out of
+sample, the shift it chooses beats the unchanged signal about as often as
+always shifting the strikes up, and on most days it simply chooses that same
+shift. Where its mean P&L is higher, the gain comes from the days on which it
+chose a limit shift. All option prices are modeled, so none of this is real
+trading performance.
+
+### Data
+
+- S&P 500 index (^GSPC) daily OHLCV from the Yahoo Finance chart API,
+  `data/historical/spx_daily.csv`, 2021-08-31 to 2026-12-29.
+- There are no historical SPX option quotes. Option prices come from the toy
+  Black-Scholes pricer with zero rates, and the trailing 20-day realized
+  volatility stands in for implied volatility.
+- Event dates (FOMC, CPI) are from the Federal Reserve and BLS schedules; see
+  [data/events/README.md](data/events/README.md).
+
+### Setup
+
+Walk-forward, rolling mode: 504-day training window, 12-day gap, 63-day test
+windows, 653 test signals from 2023-09-25 to 2026-12-09. For each test day the
+shift is chosen only from earlier days. P&L is per share (index points), per
+signal, including signals whose order did not fill (P&L 0). Confidence
+intervals are 95% moving-block bootstrap intervals with blocks of 9
+consecutive signals, because daily signals hold overlapping trades.
+
+Mid-price fills (original model: fills at the modeled mid, flat toy cost):
+
+| Rule | Mean P&L / signal | 95% CI | Win rate (P&L > 0) | Beat unchanged |
+| --- | --- | --- | --- | --- |
+| Improver (analogue matching) | +0.64 | -0.50 to +1.65 | 53.0% | 63.9% |
+| Unchanged signal | -0.18 | -1.51 to +1.02 | 58.0% | - |
+| Always `strike_up` | -0.06 | -1.41 to +1.14 | 58.3% | 64.0% |
+| Always `wait_1d` | -0.14 | -1.35 to +0.95 | 59.6% | 38.7% |
+| Random shift (seeded) | -0.15 | -0.89 to +0.52 | 34.9% | 43.2% |
+
+Realistic execution (`config/execution.json`: modeled half-spread of 0.10 per
+leg, scaled up with volatility; 0.65 USD commission per contract per leg per
+side; one-day fill window; resting limits must trade through by 0.05; combo
+fills):
+
+| Rule | Mean P&L / signal | 95% CI | Win rate (P&L > 0) | Beat unchanged |
+| --- | --- | --- | --- | --- |
+| Improver (analogue matching) | +0.04 | -1.05 to +1.02 | 49.0% | 64.3% |
+| Unchanged signal | -1.00 | -2.33 to +0.21 | 54.2% | - |
+| Always `strike_up` | -0.88 | -2.23 to +0.33 | 55.3% | 64.0% |
+| Always `wait_1d` | -0.96 | -2.17 to +0.15 | 55.1% | 38.7% |
+| Random shift (seeded) | -0.63 | -1.33 to +0.00 | 28.5% | 44.3% |
+
+Paired difference, improver minus baseline (block-bootstrap 95% CI):
+
+| Baseline | Mid fills, all 653 signals | Mid fills, every 9th signal (n=73) | Realistic, all 653 | Realistic, every 9th (n=73) |
+| --- | --- | --- | --- | --- |
+| Unchanged | +0.81 (+0.45 to +1.17) | +0.93 (+0.31 to +1.64) | +1.04 (+0.64 to +1.46) | +1.06 (+0.28 to +1.99) |
+| Always `strike_up` | +0.70 (+0.34 to +1.06) | +0.83 (+0.21 to +1.52) | +0.93 (+0.53 to +1.34) | +0.96 (+0.17 to +1.88) |
+| Always `wait_1d` | +0.78 (+0.45 to +1.11) | +0.75 (0.00 to +1.54) | +1.00 (+0.65 to +1.36) | +0.88 (-0.02 to +1.87) |
+| Random shift | +0.79 (+0.22 to +1.30) | +1.01 (-0.23 to +2.08) | +0.67 (+0.09 to +1.20) | +0.77 (-0.45 to +1.88) |
+
+Where the mean-P&L gain over always `strike_up` comes from:
+
+| Execution | Signals | Improver minus always `strike_up` | Tie with `strike_up` |
+| --- | --- | --- | --- |
+| Mid, improver chose a limit shift | 261 | +1.75 (+0.91 to +2.51) | 10.3% |
+| Mid, no limit shift | 392 | +0.00 | 98.7% |
+| Realistic, improver chose a limit shift | 258 | +2.34 (+1.42 to +3.19) | 3.9% |
+| Realistic, no limit shift | 395 | +0.00 | 99.2% |
+
+On the signals without a limit shift the improver chose `strike_up` on 387 of
+392 (mid) and 392 of 395 (realistic). So the analogue matching mostly
+reproduces the trivial rule, and its higher mean P&L comes from limit orders:
+some do not fill and score 0 on days when the trade lost money, and filled
+limit orders change the credit. Beating unchanged by not trading on losing
+days is not evidence that similar past days identify the best shift.
+
+Other execution settings (realistic model), beat-unchanged rate of the
+improver vs always `strike_up` 64.0%: 64.3% with a 3-day fill window (mean
+P&L -0.37 vs -0.88), 62.9% with independent leg fills (46 partial fills; mean
+-0.11 vs -0.88), 59.4% with both (no limit shift chosen).
+
+The confidence interval of mean P&L includes zero for every rule in both
+tables, so no rule shows a reliably positive mean P&L per signal.
+
+### Assumptions
+
+- Modeled option prices; realized volatility as the IV proxy; zero rates.
+- Spread, commissions, trade-through and fill window are assumptions, not
+  observed quotes. Only daily closes are used, so intraday trade-throughs are
+  missed and fills of resting orders are understated.
+- Entry at a daily close; exit at a fixed horizon (9 trading days after the
+  signal), not at expiration; no adjustments or exits are shifted yet.
+- The base signal is a simple placeholder scanner, and the similarity metric
+  is a placeholder.
+
+### Next steps
+
+1. Test on historical option quotes with real bid/ask, if a usable free or
+   low-cost source is found.
+2. Compare against limit-shift baselines chosen without hindsight, for example
+   a fixed limit rule selected on the training window only.
+3. Check whether any feature set lets analogue matching choose something other
+   than `strike_up` on non-limit days, and whether that helps out of sample.
+4. Extend shifts to adjustments and exits.
+
+```bash
+PYTHONPATH=src python examples/execution_spx.py             # mid vs realistic execution
+PYTHONPATH=src python examples/baseline_comparison_spx.py   # baselines and significance
+```
+
 ## Architecture
 
 | Path | Purpose |
@@ -174,6 +284,8 @@ PYTHONPATH=src python examples/event_source_spx.py --event-source real --vix fre
 | `src/trade_improver/backtest.py` | Chronological walk-forward harness across entry, adjustment, exit. |
 | `src/trade_improver/event_sources.py` | Selectable event calendar (none, simulated, real FOMC/CPI) and optional real VIX close for the SPX similarity. |
 | `src/trade_improver/walk_forward.py` | Walk-forward out-of-sample evaluation of the condor shift choice, with null and fixed-shift baselines. |
+| `src/trade_improver/execution.py` | Execution and fill model: mid-price fills or modeled spread, commissions, trade-through limit fills and partial leg fills. |
+| `src/trade_improver/evaluation.py` | Baseline comparison with block-bootstrap intervals and paired Wilcoxon and sign tests. |
 | `src/trade_improver/condor_usecase.py` | Iron-condor builder, similarity search, scanner, shift simulation, report. |
 | `src/trade_improver/synthetic.py` | Synthetic data generator with a planted, labeled pattern. |
 | `src/trade_improver/feasibility_charts.py` | Charts for the feasibility demo. |
@@ -197,7 +309,9 @@ PYTHONPATH=src python examples/spx_condor_usecase.py   # real index data
 PYTHONPATH=src python examples/feasibility_demo.py      # synthetic + charts
 PYTHONPATH=src python examples/walk_forward_spx.py      # walk-forward out-of-sample check
 PYTHONPATH=src python examples/event_source_spx.py --compare   # none / simulated / real events
-python -m unittest discover -s tests -v                 # tests
+python -m pip install -r requirements-dev.txt          # pinned test and lint tools
+python -m pytest -q                                     # tests (also run in GitHub Actions)
+python -m ruff check .                                  # lint
 ```
 
 All printed option prices, credits and P&L are **modeled**, for demonstration

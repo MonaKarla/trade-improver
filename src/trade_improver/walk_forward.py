@@ -38,7 +38,7 @@ from sklearn.model_selection import TimeSeriesSplit
 
 from config.loader import load_settings, require
 
-from .actions import Action, Stage, enumerate_actions
+from .actions import Stage, enumerate_actions
 from .backtest import DEFAULT_EXIT, FINAL_EXIT
 from .condor_usecase import (
     SIMILARITY_FEATURES,

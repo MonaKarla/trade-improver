@@ -18,12 +18,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from config.loader import load_settings, require
 
-from .condor_usecase import SIMILARITY_FEATURES, event_distances
+from .condor_usecase import SIMILARITY_FEATURES
 from .data import Event, MarketCalendar
 
 ROOT = Path(__file__).resolve().parents[2]

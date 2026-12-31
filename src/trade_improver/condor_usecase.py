@@ -20,7 +20,7 @@ Flow (the project author's use case):
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from math import sqrt
 
 import numpy as np
@@ -279,7 +279,6 @@ def find_similar_days(
     pool = features.iloc[candidates][cols].to_numpy(dtype=float)
     target = features.iloc[today][cols].to_numpy(dtype=float)
     both = np.vstack([pool, target])
-    mean = both.mean(axis=0)
     scale = both.std(axis=0)
     scale[scale < 1e-12] = 1.0
     squared = ((pool - target) / scale) ** 2

@@ -185,7 +185,6 @@ class AnalogueMatcher:
         if not eligible:
             return []
         matrix = np.vstack([p.state for p in eligible])
-        mean = matrix.mean(axis=0)
         scale = matrix.std(axis=0)
         scale[scale < 1e-12] = 1.0
         diff = (matrix - state) / scale

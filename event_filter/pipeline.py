@@ -8,14 +8,12 @@ events. Nothing calls this unless the caller asks for it.
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Iterable, Sequence
+from typing import Iterable
 
 import pandas as pd
 
 from .events import (
-    AVERAGE,
     EXPIRATION_CALENDAR_DAYS,
-    SPECIAL,
     Classification,
     EventFilter,
     TradeWindow,
