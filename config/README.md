@@ -14,6 +14,7 @@ contain the previous default values.
 | `analogues.json` | Nearest-neighbour matching parameters and feature weights. |
 | `backtest.json` | Trade lifecycle, adjustment steps and transaction costs. |
 | `synthetic.json` | Synthetic data generation and the similarity weights used by the feasibility examples. |
+| `event_sources.json` | Event calendar for the SPX similarity (none, simulated or real FOMC/CPI dates), optional real VIX close, and their similarity weights. |
 | `walk_forward.json` | Walk-forward out-of-sample evaluation: rolling or expanding mode, window sizes, gap, analogue counts, and the null check. |
 
 Settings are read when the modules are imported. Edit a file and restart the
@@ -50,5 +51,6 @@ condor = load_condor_config("my_condor.json")
 `EventSimilarityConfig.from_config` and `BacktestConfig.from_config` work the
 same way. The other modules provide `load_market_context_config`,
 `load_analogues_config`, `load_backtest_config`, `load_synthetic_config` and
-`load_walk_forward_config`.
+`load_walk_forward_config` and
+`load_event_sources_config`.
 Event modes are loaded with `event_filter.load_modes`.

@@ -176,10 +176,13 @@ def prepare_features(
     if calendar is not None:
         required = list(GREEK_FEATURES) + ["greed_index"]
         missing = [c for c in required if c not in data.columns]
-        if missing:
+        # Real index data has no stored Greeks or greed index. If none of those
+        # columns is present, use the calendar only for event proximity.
+        if missing and len(missing) < len(required):
             raise ValueError("Missing enriched state columns: " + ", ".join(missing))
         for c in required:
-            f[c] = data[c].astype(float)
+            if c not in missing:
+                f[c] = data[c].astype(float)
         distances = event_distances(pd.DatetimeIndex(data.index), calendar)
         for c in EVENT_FEATURES:
             f[c] = distances[c].to_numpy()
@@ -362,11 +365,18 @@ def run_usecase(
     individual_legs: bool = False,
     calendar: MarketCalendar | None = None,
     similarity_weights: dict[str, float] | None = None,
+    extra_features: pd.DataFrame | None = None,
 ) -> UseCaseResult:
     features = prepare_features(raw, calendar=calendar)
-    if (calendar is None) != (similarity_weights is None):
-        raise ValueError("Provide both calendar and similarity_weights, or neither.")
+    if extra_features is not None:
+        for col in extra_features.columns:
+            features[col] = extra_features[col].reindex(features.index).to_numpy()
+    if calendar is not None and similarity_weights is None:
+        raise ValueError("Provide similarity_weights together with calendar.")
     cols = list(SIMILARITY_FEATURES) if similarity_weights is None else list(similarity_weights)
+    missing = [c for c in cols if c not in features.columns]
+    if missing:
+        raise ValueError("Missing similarity features: " + ", ".join(missing))
     data = with_iv_proxy(raw, features)
     today = len(data) - 1
     today_date = pd.Timestamp(data.index[today])

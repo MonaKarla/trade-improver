@@ -183,8 +183,8 @@ def run_walk_forward_eval(
     extra_features: pd.DataFrame | None = None,
 ) -> WalkForwardResult:
     """Choose a shift for each test day from earlier days only, then score it."""
-    if (calendar is None) != (similarity_weights is None):
-        raise ValueError("Provide both calendar and similarity_weights, or neither.")
+    if calendar is not None and similarity_weights is None:
+        raise ValueError("Provide similarity_weights together with calendar.")
     if gap_days < FINAL_EXIT:
         raise ValueError(f"gap_days must be >= {FINAL_EXIT}.")
     features = prepare_features(raw, calendar=calendar)

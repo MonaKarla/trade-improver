@@ -56,9 +56,32 @@ That is the expected state for a first skeleton, and it is the point: the loop
 runs on real data, and the parts that matter (richer similarity, real option
 quotes, out-of-sample testing) are where the work goes next.
 
+### 2. Synthetic feasibility demo — `examples/feasibility_demo.py`
+
+A **synthetic sample dataset with a deliberately planted pattern**, to show what
+the method does *when a real pattern exists*. The plant: between major events, a
+few days after one, in neutral greed, the index tends to jump and then reverse —
+so waiting two days should win. The method recovers it cleanly:
+
+- **Between events:** `wait_2d` beats the unchanged signal on **82%** of matched
+  days (mean modeled P&L **+6.98 vs +4.04**).
+- **Near an event:** the edge collapses to **33%** — event-proximity matching
+  keeps the between-event conclusion out of the event window.
+- **Greed index:** the edge appears only in neutral greed and is negative at
+  fear/greed extremes, so the sentiment feature earns its place in the match.
+
+> All data, events, Greeks and the greed index in this demo are **synthetic and
+> illustrative**, with a planted effect. It demonstrates the method only — it is
+> not real market data or a performance claim.
+
+![Shift-action ranking](examples/figures/01_shift_action_ranking.png)
+![Event timeline](examples/figures/02_event_timeline.png)
+![Regime contrast](examples/figures/03_regime_contrast.png)
+![Outcome by greed band](examples/figures/04_greed_index_bands.png)
+
 ### 3. Walk-forward out-of-sample check — `examples/walk_forward_spx.py`
 
-The 56% above is in-sample: each shift is scored on the same matched days that
+The 56% in section 1 is in-sample: each shift is scored on the same matched days that
 were used to pick it. The walk-forward check scores the choice on later days.
 Trading days are split with `sklearn.model_selection.TimeSeriesSplit` into
 successive folds, each with a training window (rolling, 504 trading days by
@@ -102,28 +125,41 @@ PYTHONPATH=src python examples/walk_forward_spx.py --null-check random_shift
 
 Settings are in [config/walk_forward.json](config/walk_forward.json).
 
-### 2. Synthetic feasibility demo — `examples/feasibility_demo.py`
+### 4. Real event calendar — `examples/event_source_spx.py`
 
-A **synthetic sample dataset with a deliberately planted pattern**, to show what
-the method does *when a real pattern exists*. The plant: between major events, a
-few days after one, in neutral greed, the index tends to jump and then reverse —
-so waiting two days should win. The method recovers it cleanly:
+The SPX similarity can add event proximity from a selectable calendar:
+`none` (price-only, the default), `simulated` (the seeded artificial calendar
+from `event_filter/`), or `real` (official FOMC decision days and CPI release
+days in [data/events/fomc_cpi_2021_2027.csv](data/events/fomc_cpi_2021_2027.csv)).
+All 51 FOMC and 76 CPI dates were checked against
+<https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm> and the BLS
+yearly schedules on 2026-12-30; sources are listed in
+[data/events/README.md](data/events/README.md). Optionally, `--vix fred` adds
+the real VIX daily close from FRED (VIXCLS). The mode and weights are in
+[config/event_sources.json](config/event_sources.json).
 
-- **Between events:** `wait_2d` beats the unchanged signal on **82%** of matched
-  days (mean modeled P&L **+6.98 vs +4.04**).
-- **Near an event:** the edge collapses to **33%** — event-proximity matching
-  keeps the between-event conclusion out of the event window.
-- **Greed index:** the edge appears only in neutral greed and is negative at
-  fear/greed extremes, so the sentiment feature earns its place in the match.
+Walk-forward, rolling mode, same 653 test signals, modeled prices:
 
-> All data, events, Greeks and the greed index in this demo are **synthetic and
-> illustrative**, with a planted effect. It demonstrates the method only — it is
-> not real market data or a performance claim.
+| Similarity | In-sample best shift | Out-of-sample beat unchanged | Mean modeled P&L, chosen vs unchanged | Shuffled-choice null beat rate |
+| --- | --- | --- | --- | --- |
+| none (price only) | `strike_up`, 56% | 63.9% | +0.64 vs −0.18 | 58.1% |
+| simulated events | `strike_up`, 58% | 58.7% | +0.19 vs −0.18 | 58.1% |
+| real FOMC/CPI | `strike_up`, 54% | 59.7% | +0.51 vs −0.18 | 56.2% |
+| real FOMC/CPI + real VIX | `strike_up`, 58% | 58.5% | +0.55 vs −0.18 | 56.8% |
+| always `strike_up` | — | 64.0% | difference +0.11 | — |
 
-![Shift-action ranking](examples/figures/01_shift_action_ranking.png)
-![Event timeline](examples/figures/02_event_timeline.png)
-![Regime contrast](examples/figures/03_regime_contrast.png)
-![Outcome by greed band](examples/figures/04_greed_index_bands.png)
+**Plain reading: adding real event dates does not improve the out-of-sample
+result.** With real FOMC/CPI dates the chosen shift beats unchanged on 59.7%
+of test days, below the 63.9% of price-only matching and below always shifting
+strikes up (64.0%). Adding the real VIX close lowers it to 58.5%. The mean
+P&L difference stays positive, but as above it comes largely from limit orders
+chosen on days when the unchanged trade lost. Nothing here shows an edge from
+event-aware analogue matching.
+
+```bash
+PYTHONPATH=src python examples/event_source_spx.py --compare
+PYTHONPATH=src python examples/event_source_spx.py --event-source real --vix fred
+```
 
 ## Architecture
 
@@ -136,6 +172,7 @@ so waiting two days should win. The method recovers it cleanly:
 | `src/trade_improver/sentiment.py` | Interface for scoring text with the Grok API (currently a stub). |
 | `src/trade_improver/analogues.py` | In-memory state→action→outcome store and weighted nearest-neighbour matching. |
 | `src/trade_improver/backtest.py` | Chronological walk-forward harness across entry, adjustment, exit. |
+| `src/trade_improver/event_sources.py` | Selectable event calendar (none, simulated, real FOMC/CPI) and optional real VIX close for the SPX similarity. |
 | `src/trade_improver/walk_forward.py` | Walk-forward out-of-sample evaluation of the condor shift choice, with null and fixed-shift baselines. |
 | `src/trade_improver/condor_usecase.py` | Iron-condor builder, similarity search, scanner, shift simulation, report. |
 | `src/trade_improver/synthetic.py` | Synthetic data generator with a planted, labeled pattern. |
@@ -159,6 +196,7 @@ python -m pip install -r requirements.txt
 PYTHONPATH=src python examples/spx_condor_usecase.py   # real index data
 PYTHONPATH=src python examples/feasibility_demo.py      # synthetic + charts
 PYTHONPATH=src python examples/walk_forward_spx.py      # walk-forward out-of-sample check
+PYTHONPATH=src python examples/event_source_spx.py --compare   # none / simulated / real events
 python -m unittest discover -s tests -v                 # tests
 ```
 

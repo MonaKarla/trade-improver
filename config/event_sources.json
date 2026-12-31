@@ -1,0 +1,18 @@
+{
+  "event_source": "none",
+  "real_events_path": "data/events/fomc_cpi_2021_2027.csv",
+  "event_types": ["FOMC", "CPI"],
+  "simulated_seed": 20261230,
+  "vix_source": "none",
+  "vix_path": "data/events/vix_daily_fred.csv",
+  "similarity_weights": {
+    "vol_20d": 1.0,
+    "return_5d": 1.0,
+    "return_20d": 1.0,
+    "dist_ma_50": 1.0,
+    "days_to_month_end": 1.0,
+    "days_to_next_event": 5.0,
+    "days_since_event": 5.0,
+    "vix_close": 1.0
+  }
+}
