@@ -146,3 +146,56 @@ def test_neighbour_vote_policy_abstains_and_selects_best():
     # Stricter agreement (0.75) rejects wait_1d too -> abstain.
     c_strict = choose_neighbour_action(table, tuple(range(6)), min_neighbours=5, min_agreement=0.75)
     assert c_strict.action == UNCHANGED and c_strict.abstained and c_strict.reason == "no_agreed_improvement"
+
+
+def test_max_drawdown_and_kill_verdicts():
+    import pandas as pd
+    from trade_improver.actions import UNCHANGED, Action
+    from trade_improver.kill_test import ReplayTable, evaluate_quantile, max_drawdown
+
+    assert max_drawdown(np.array([1.0, 2.0, -4.0, 1.0, -2.0])) == pytest.approx(5.0)
+    assert max_drawdown(np.array([1.0, 1.0, 1.0])) == pytest.approx(0.0)
+
+    # Pure noise -> policy must be KILLED against best_fixed_wf.
+    noise = _synthetic_replay(n=200, seed=11)
+    res_noise = evaluate_quantile(
+        noise, quantile_percent=5.0, min_history_days=60,
+        bootstrap_samples=400, block_length=10, seed=7,
+    )
+    assert res_noise["verdict"] == "KILLED"
+    assert set(res_noise["strategies"]) == {
+        "neighbour_policy", "raw", "best_fixed_wf", "best_fixed_oracle", "random"
+    }
+
+    # Planted regime signal: when f1 > 0, strike_up wins +3; when f1 < 0, wait_1d wins +3.
+    # Neither single fixed action can beat the neighbour policy that switches by regime.
+    n = 260
+    rng = np.random.default_rng(3)
+    regime = np.where(np.arange(n) % 2 == 0, 1.0, -1.0)
+    positions = np.arange(n, dtype=int)
+    feat = pd.DataFrame({"f1": regime * 5.0 + rng.normal(0, 0.1, n)}, index=positions)
+    actions = (UNCHANGED, Action(strike_steps=1), Action(delay=1))
+    pnl = pd.DataFrame(
+        {
+            "unchanged": np.zeros(n),
+            "strike_up": np.where(regime > 0, 3.0, -2.0),
+            "wait_1d": np.where(regime < 0, 3.0, -2.0),
+        },
+        index=positions,
+    )
+    planted = ReplayTable(
+        dates=pd.bdate_range("2022-01-03", periods=n),
+        positions=positions,
+        actions=actions,
+        pnl=pnl,
+        filled=pd.DataFrame(True, index=positions, columns=[a.name for a in actions]),
+        improvement=pnl.copy(),
+        features=feat,
+        weights={"f1": 1.0},
+    )
+    res_planted = evaluate_quantile(
+        planted, quantile_percent=5.0, min_history_days=60,
+        bootstrap_samples=500, block_length=10, seed=7,
+    )
+    assert res_planted["verdict"] == "SURVIVED"
+    assert res_planted["diff_vs_best_fixed_wf"]["ci_low"] > 0.0

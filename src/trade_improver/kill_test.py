@@ -40,6 +40,7 @@ from .condor_usecase import (
     _round_to,
     prepare_features,
 )
+from .evaluation import block_bootstrap_means
 from .execution import DEFAULT_EXECUTION, ExecutionConfig, simulate_realistic_entry
 from .feeder import ROOT, get_feeder_config, historical_path, load_historical_ohlcv, resolve_path
 from .pricing import DEFAULT_PRICING, PricingConfig, mark, prepare_priced_data
@@ -357,3 +358,202 @@ def choose_neighbour_action(
     if best is None:
         return PolicyChoice(UNCHANGED, 0.0, 0.0, True, "no_agreed_improvement")
     return PolicyChoice(best[3], best[0], best[1], False, "adjusted")
+
+
+def max_drawdown(pnls: np.ndarray) -> float:
+    """Maximum peak-to-trough drop of cumulative P&L (non-negative, in P&L units)."""
+    arr = np.asarray(pnls, dtype=float)
+    if len(arr) == 0:
+        return 0.0
+    cum = np.concatenate(([0.0], np.cumsum(arr)))
+    peaks = np.maximum.accumulate(cum)
+    return float(np.max(peaks - cum))
+
+
+def strategy_metrics(pnls: np.ndarray, chosen_actions: list[str]) -> dict:
+    arr = np.asarray(pnls, dtype=float)
+    n = len(arr)
+    if n == 0:
+        return {
+            "trades": 0,
+            "mean_pnl": 0.0,
+            "total_pnl": 0.0,
+            "win_rate": 0.0,
+            "max_drawdown": 0.0,
+            "pct_adjusted": 0.0,
+        }
+    return {
+        "trades": int(n),
+        "mean_pnl": float(arr.mean()),
+        "total_pnl": float(arr.sum()),
+        "win_rate": float(100.0 * np.mean(arr > 1e-12)),
+        "max_drawdown": max_drawdown(arr),
+        "pct_adjusted": float(100.0 * np.mean([a != UNCHANGED.name for a in chosen_actions])),
+    }
+
+
+def bootstrap_diff_ci(
+    a: np.ndarray,
+    b: np.ndarray,
+    *,
+    samples: int = 5000,
+    block_length: int = 20,
+    confidence: float = 0.95,
+    seed: int = 7,
+) -> dict:
+    """Moving-block bootstrap CI for mean(a - b)."""
+    diff = np.asarray(a, dtype=float) - np.asarray(b, dtype=float)
+    if len(diff) == 0:
+        return {"mean_diff": 0.0, "ci_low": 0.0, "ci_high": 0.0, "block_length": block_length}
+    boots = block_bootstrap_means(
+        diff, samples=samples, block_length=block_length, seed=seed
+    )
+    alpha = (1.0 - confidence) / 2.0
+    return {
+        "mean_diff": float(diff.mean()),
+        "ci_low": float(np.quantile(boots, alpha)),
+        "ci_high": float(np.quantile(boots, 1.0 - alpha)),
+        "block_length": int(min(block_length, len(diff))),
+        "bootstrap_samples": int(samples),
+        "confidence": float(confidence),
+    }
+
+
+def evaluate_quantile(
+    table: ReplayTable,
+    *,
+    quantile_percent: float = 1.0,
+    min_separation_trading_days: int = 20,
+    min_history_days: int = 120,
+    min_neighbours: int = 5,
+    min_agreement: float = 0.5,
+    bootstrap_samples: int = 5000,
+    block_length: int = 20,
+    confidence: float = 0.95,
+    seed: int = 7,
+) -> dict:
+    """Run strictly walk-forward neighbour policy and baselines for one quantile q."""
+    action_names = [a.name for a in table.actions]
+    complexity = {a.name: a.complexity for a in table.actions}
+    rng = np.random.default_rng(seed)
+
+    test_indices: list[int] = []
+    pol_pnl: list[float] = []
+    pol_actions: list[str] = []
+    pol_abstain_few = 0
+    pol_abstain_vote = 0
+    pol_neighbour_counts: list[int] = []
+
+    raw_pnl: list[float] = []
+    wf_fixed_pnl: list[float] = []
+    wf_fixed_actions: list[str] = []
+    rand_pnl: list[float] = []
+    rand_actions: list[str] = []
+
+    pnl_values = table.pnl.to_numpy(dtype=float)
+    col_idx = {name: i for i, name in enumerate(action_names)}
+    unchanged_col = col_idx[UNCHANGED.name]
+
+    for row_i in range(len(table.positions)):
+        eligible = eligible_past_indices(
+            table.positions,
+            row_i,
+            min_separation_trading_days=min_separation_trading_days,
+        )
+        if len(eligible) < min_history_days:
+            continue
+
+        match = causal_neighbours(
+            table,
+            row_i,
+            quantile_percent=quantile_percent,
+            min_separation_trading_days=min_separation_trading_days,
+            min_history_days=min_history_days,
+        )
+        choice = choose_neighbour_action(
+            table,
+            match.neighbour_indices,
+            min_neighbours=min_neighbours,
+            min_agreement=min_agreement,
+        )
+        if choice.reason == "too_few_neighbours":
+            pol_abstain_few += 1
+        elif choice.reason == "no_agreed_improvement":
+            pol_abstain_vote += 1
+
+        # Walk-forward best single fixed action chosen strictly on eligible past.
+        past_means = pnl_values[eligible].mean(axis=0)
+        best_fixed_name = max(
+            action_names,
+            key=lambda name: (float(past_means[col_idx[name]]), -complexity[name]),
+        )
+
+        rand_name = action_names[int(rng.integers(0, len(action_names)))]
+
+        test_indices.append(row_i)
+        pol_neighbour_counts.append(len(match.neighbour_indices))
+        pol_actions.append(choice.action.name)
+        pol_pnl.append(float(pnl_values[row_i, col_idx[choice.action.name]]))
+        raw_pnl.append(float(pnl_values[row_i, unchanged_col]))
+        wf_fixed_actions.append(best_fixed_name)
+        wf_fixed_pnl.append(float(pnl_values[row_i, col_idx[best_fixed_name]]))
+        rand_actions.append(rand_name)
+        rand_pnl.append(float(pnl_values[row_i, col_idx[rand_name]]))
+
+    if not test_indices:
+        raise ValueError("No test days met min_history_days.")
+
+    # In-sample oracle best single fixed action over the evaluated test window (reference only).
+    test_mat = pnl_values[test_indices]
+    test_means = test_mat.mean(axis=0)
+    oracle_name = max(
+        action_names,
+        key=lambda name: (float(test_means[col_idx[name]]), -complexity[name]),
+    )
+    oracle_pnl = test_mat[:, col_idx[oracle_name]]
+    oracle_actions = [oracle_name] * len(test_indices)
+
+    pol_arr = np.asarray(pol_pnl, dtype=float)
+    raw_arr = np.asarray(raw_pnl, dtype=float)
+    wf_arr = np.asarray(wf_fixed_pnl, dtype=float)
+    rand_arr = np.asarray(rand_pnl, dtype=float)
+
+    ci_vs_wf = bootstrap_diff_ci(
+        pol_arr, wf_arr,
+        samples=bootstrap_samples, block_length=block_length,
+        confidence=confidence, seed=seed,
+    )
+    ci_vs_raw = bootstrap_diff_ci(
+        pol_arr, raw_arr,
+        samples=bootstrap_samples, block_length=block_length,
+        confidence=confidence, seed=seed,
+    )
+    verdict = "SURVIVED" if ci_vs_wf["ci_low"] > 0.0 else "KILLED"
+
+    wf_counts = pd.Series(wf_fixed_actions).value_counts().to_dict()
+    pol_counts = pd.Series(pol_actions).value_counts().head(5).to_dict()
+
+    return {
+        "quantile_percent": float(quantile_percent),
+        "test_days": len(test_indices),
+        "test_start": pd.Timestamp(table.dates[test_indices[0]]).date().isoformat(),
+        "test_end": pd.Timestamp(table.dates[test_indices[-1]]).date().isoformat(),
+        "median_neighbours": float(np.median(pol_neighbour_counts)),
+        "abstain_too_few_neighbours": int(pol_abstain_few),
+        "abstain_no_agreed_improvement": int(pol_abstain_vote),
+        "strategies": {
+            "neighbour_policy": strategy_metrics(pol_arr, pol_actions),
+            "raw": strategy_metrics(raw_arr, [UNCHANGED.name] * len(test_indices)),
+            "best_fixed_wf": strategy_metrics(wf_arr, wf_fixed_actions),
+            "best_fixed_oracle": {
+                **strategy_metrics(oracle_pnl, oracle_actions),
+                "oracle_action": oracle_name,
+            },
+            "random": strategy_metrics(rand_arr, rand_actions),
+        },
+        "diff_vs_best_fixed_wf": ci_vs_wf,
+        "diff_vs_raw": ci_vs_raw,
+        "verdict": verdict,
+        "top_policy_actions": {str(k): int(v) for k, v in pol_counts.items()},
+        "wf_fixed_action_counts": {str(k): int(v) for k, v in wf_counts.items()},
+    }
