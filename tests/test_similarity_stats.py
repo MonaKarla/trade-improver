@@ -160,6 +160,7 @@ def test_real_and_fixture_analysis_excludes_events_and_sentiment(tmp_path, featu
     fc = load_feeder_config(write_json(tmp_path, {"historical": {"path": str(market)}}, "f.json"))
     c = ss.load_similarity_stats_config(write_json(tmp_path, {
         "events_path": str(events), "feature_mode": feature_mode,
+        "threshold_mode": "fixed",
     }))
 
     # Real event features are optional; use the bundled event calendar for that
@@ -207,3 +208,184 @@ def test_sample_data_refused(tmp_path):
 def test_invalid_similarity_matrix():
     with pytest.raises(ValueError):
         ss.group_days(np.array([[1.0, .2], [.8, 1.0]]), .7)
+
+
+@pytest.mark.parametrize("q,expected", [(10, 1), (40, 4), (100, 10)])
+def test_quantile_uses_distinct_unordered_pairs(q, expected):
+    # Ten distinct pairs among five days; values on the diagonal and below
+    # must not be counted.
+    distances = np.full((5, 5), 999.0)
+    np.fill_diagonal(distances, 0.0)
+    value = 1
+    for i in range(5):
+        for j in range(i + 1, 5):
+            distances[i, j] = distances[j, i] = float(value)
+            value += 1
+    cutoff = ss.quantile_cutoff(distances, q)
+    assert cutoff == float(expected)
+    summary, groups, a = ss.group_nearest(distances, cutoff)
+    assert summary["similar_pairs"] == expected
+    assert not np.diag(a).any()
+    assert sorted(i for g in groups for i in g) == list(range(5))
+
+
+def test_quantile_ties_small_samples_and_separation():
+    same = np.zeros((3, 3))
+    summary, _, a = ss.group_nearest(same, ss.quantile_cutoff(same, 40))
+    assert summary["similar_pairs"] == 3  # all ties at the cutoff are included
+    assert ss.quantile_cutoff(same, 1) == -1
+    summary, groups, _ = ss.group_nearest(same, -1)
+    assert groups == [[0], [1], [2]]
+    assert ss.quantile_cutoff(np.zeros((1, 1)), 5) == -1
+    summary, _, a = ss.group_nearest(same, 0, np.array([0, 5, 30]), min_separation=20)
+    assert not a[0, 1] and a[0, 2] and a[1, 2]
+
+
+def test_volatility_alignment_never_uses_future_values():
+    from trade_improver.volatility import align_volatility
+
+    series = pd.Series(
+        [10.0, 99.0],
+        index=pd.DatetimeIndex(["2024-01-02", "2024-01-04"]),
+    )
+    index = pd.DatetimeIndex([
+        "2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04", "2024-01-15",
+    ])
+    aligned, info = align_volatility(index, series, "forward_fill", 5)
+    assert np.isnan(aligned.iloc[0])
+    assert aligned.iloc[1:4].tolist() == [10.0, 10.0, 99.0]
+    assert np.isnan(aligned.iloc[4])
+    assert info["forward_filled_dates"] == ["2024-01-03"]
+    exact, info = align_volatility(index, series, "exclude")
+    assert exact.tolist()[1] == 10.0
+    assert np.isnan(exact.iloc[2]) and np.isnan(exact.iloc[4])
+
+    changed = series.copy()
+    changed.iloc[1] = 500.0
+    later, _ = align_volatility(index, changed, "forward_fill", 5)
+    pd.testing.assert_series_equal(aligned.iloc[:3], later.iloc[:3])
+
+
+def _write_vol(tmp_path, symbol, dates, values):
+    path = tmp_path / f"{symbol}.csv"
+    frame = pd.DataFrame({"DATE": pd.DatetimeIndex(dates).strftime("%m/%d/%Y")})
+    frame["CLOSE" if symbol in ("VIX", "VIX3M", "VIX9D") else symbol] = values
+    frame.to_csv(path, index=False)
+    return str(path)
+
+
+def test_volatility_features(tmp_path):
+    from trade_improver.volatility import add_volatility_features
+
+    dates = pd.bdate_range("2024-01-01", periods=3)
+    c = ss.load_similarity_stats_config()["volatility"]
+    values = {"VIX": [20.0, 25.0, 30.0], "VIX3M": [22.0, 25.0, 27.0],
+              "VIX9D": [18.0, 30.0, 33.0], "SKEW": [120.0, 130.0, 140.0],
+              "VVIX": [80.0, 90.0, 100.0]}
+    for symbol, v in values.items():
+        c["paths"][symbol] = _write_vol(tmp_path, symbol, dates, v)
+    features = pd.DataFrame({"vol_20d": [0.15, 0.20, 0.35]}, index=dates)
+    out, weights, _, _ = add_volatility_features(features, c)
+    np.testing.assert_allclose(out["cboe_vix"], [20, 25, 30])
+    np.testing.assert_allclose(out["vix3m_to_vix"], [1.1, 1.0, 0.9])
+    np.testing.assert_allclose(out["vix9d_to_vix"], [0.9, 1.2, 1.1])
+    np.testing.assert_allclose(out["cboe_skew"], [120, 130, 140])
+    np.testing.assert_allclose(out["vix_minus_realized_vol"], [5, 5, -5])
+    np.testing.assert_allclose(out["cboe_vvix"], [80, 90, 100])
+    assert set(weights) == set(c["weights"])
+
+    c["weights"]["cboe_vvix"] = 0.0
+    c["paths"]["VVIX"] = str(tmp_path / "does-not-exist.csv")
+    out, weights, _, _ = add_volatility_features(features, c)
+    assert "cboe_vvix" not in weights and "cboe_vvix" not in out
+
+
+@pytest.mark.parametrize("text", [
+    "DATE,CLOSE\n01/02/2024,10\n01/02/2024,11\n",
+    "DATE,CLOSE\n01/02/2024,0\n",
+    "DATE,CLOSE\n01/02/2024,\n",
+    "wrong,CLOSE\n01/02/2024,10\n",
+])
+def test_invalid_volatility_data(text):
+    from trade_improver.volatility import parse_volatility
+
+    with pytest.raises(ValueError):
+        parse_volatility(text, "VIX")
+
+
+@pytest.mark.parametrize("data", [
+    {"threshold_mode": "other"},
+    {"quantiles_percent": []},
+    {"quantiles_percent": [0]},
+    {"quantiles_percent": [101]},
+    {"quantiles_percent": [1, 1]},
+    {"volatility": {"missing_data": "backfill"}},
+    {"volatility": {"max_fill_calendar_days": -1}},
+    {"volatility": {"weights": {"cboe_vix": -1}}},
+    {"volatility": {"weights": {"unknown": 1}}},
+])
+def test_invalid_new_settings(tmp_path, data):
+    with pytest.raises(ValueError):
+        ss.load_similarity_stats_config(write_json(tmp_path, data))
+
+
+def test_default_modes_and_fixed_mode_on_bundled_real_data(tmp_path):
+    c = ss.load_similarity_stats_config()
+    assert c["threshold_mode"] == "quantile"
+    assert c["quantiles_percent"] == [1, 2, 5]
+    assert c["feature_mode"] == "price_vol"
+    c["compare_event_modes"] = False
+
+    price_vol, m1 = ss.analyze(c)
+    assert price_vol["similarity"]["simulated_inputs"] == "excluded"
+    assert "cboe_vvix" in price_vol["similarity"]["weights"]
+    assert price_vol["volatility_coverage"]["SKEW"]["forward_filled_dates"] == ["2024-11-29"]
+    c2 = copy.deepcopy(c)
+    c2["feature_mode"] = "price_only"
+    c2["volatility"]["paths"]["VIX"] = str(tmp_path / "not-needed.csv")
+    price, m2 = ss.analyze(c2)
+    assert price["volatility_coverage"] == {}
+    assert "cboe_vix" not in price["similarity"]["weights"]
+
+    for result in (price_vol, price):
+        n = result["data"]["analyzed_days"]
+        pairs = n * (n - 1) // 2
+        for t in result["thresholds"]:
+            assert t["similar_pairs"] == int(pairs * t["quantile_percent"] / 100 + 1e-9)
+            assert t["separated"]["connected_components"]["singletons"] >= t["connected_components"]["singletons"] or \
+                t["separated"]["percent_in_sets_over_1"] <= t["percent_in_sets_over_1"]
+
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "membership_70.csv").write_text("stale")
+    ss.save_comparison([(price_vol, m1), (price, m2)], out)
+    assert not (out / "membership_70.csv").exists()
+    assert (out / "membership_q_1.csv").exists()
+    assert (out / "price_only" / "membership_q_5.csv").exists()
+    combined = (out / "summary.md").read_text()
+    assert "## Feature mode: price_vol" in combined
+    assert "## Feature mode: price_only" in combined
+
+    fixed = copy.deepcopy(c2)
+    fixed["threshold_mode"] = "fixed"
+    result, membership = ss.analyze(fixed)
+    assert set(membership) == {"70", "75", "80"}
+    assert [t["threshold_percent"] for t in result["thresholds"]] == [70, 75, 80]
+
+
+def test_download_falls_back_to_yahoo(tmp_path, monkeypatch):
+    from trade_improver import volatility
+
+    c = ss.load_similarity_stats_config()["volatility"]
+    c["paths"] = {symbol: str(tmp_path / f"{symbol}.csv") for symbol in c["paths"]}
+    c["paths"] = {"VIX": str(tmp_path / "VIX.csv")}
+
+    def fail(url):
+        raise OSError("blocked")
+
+    monkeypatch.setattr(volatility, "_get", fail)
+    monkeypatch.setattr(volatility, "_yahoo",
+                        lambda symbol: (b"DATE,CLOSE\n2024-01-02,13.0\n", "https://example.test/yahoo"))
+    sources = volatility.download_volatility(c)
+    assert sources["VIX"]["provider"] == "Yahoo Finance"
+    assert volatility.load_volatility(tmp_path / "VIX.csv", "VIX").tolist() == [13.0]

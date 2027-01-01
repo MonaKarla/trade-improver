@@ -290,6 +290,7 @@ PYTHONPATH=src python examples/baseline_comparison_spx.py   # baselines and sign
 | `src/trade_improver/condor_usecase.py` | Iron-condor builder, similarity search, scanner, shift simulation, report. |
 | `src/trade_improver/synthetic.py` | Synthetic data generator with a planted, labeled pattern. |
 | `src/trade_improver/feasibility_charts.py` | Charts for the feasibility demo. |
+| `src/trade_improver/volatility.py` | Download, load and align Cboe daily volatility-index history. |
 | `src/trade_improver/similarity_stats.py` | Descriptive similarity-set statistics on real historical data; CLI `scripts/similarity_stats.py`. |
 | `examples/spx_condor_usecase.py` | End-to-end run on real S&P 500 daily data. |
 | `examples/feasibility_demo.py` | End-to-end run on synthetic data, with charts. |
@@ -384,19 +385,36 @@ applied only among AVERAGE days.
 ## Similarity statistics
 
 ```bash
-python scripts/similarity_stats.py --event-mode event_day
+python scripts/similarity_stats.py
+python scripts/similarity_stats.py --feature-mode price_only
+python scripts/similarity_stats.py --threshold-mode fixed
+python scripts/similarity_stats.py --download-volatility
 ```
 
-Groups AVERAGE days of real historical data at the thresholds in
+Groups AVERAGE days of real historical data using the settings in
 [config/similarity_stats.json](config/similarity_stats.json) and reports the
 share of days that have at least one similar day. Simulated inputs are excluded.
+The default run reports both `price_vol` and `price_only`.
 See [results/similarity_stats/summary.md](results/similarity_stats/summary.md).
 
-- `feature_mode`: `price_only` (default SPX features), `real_events` (adds real
-  FOMC/CPI proximity) or `real_events_vix` (also adds real VIX). Weights for the
-  latter two come from `config/event_sources.json`.
+- `threshold_mode`: `quantile` (default) links pairs among the nearest
+  `quantiles_percent` of all distinct day pairs (1%, 2%, 5%). `fixed` uses
+  `thresholds_percent` (70%, 75%, 80%).
+- `feature_mode`: `price_vol` (default) adds Cboe VIX level, VIX3M/VIX,
+  VIX9D/VIX, SKEW, VIX minus trailing 20-day realized volatility, and VVIX to
+  the price features. `price_only` uses only the original price features.
+  `real_events` adds real FOMC/CPI proximity to price features, and
+  `real_events_vix` also adds the FRED VIX close. Weights for those two come
+  from `config/event_sources.json`.
+- `volatility`: paths, feature weights and alignment of the saved Cboe daily
+  history. A zero weight disables a volatility feature. Each day uses the same
+  date or, with `missing_data: forward_fill`, a recent earlier value; no future
+  value is used. `missing_data: exclude` drops days without same-date values.
+  The analysis itself runs offline. `--download-volatility` refreshes the files
+  from Cboe and falls back to Yahoo Finance only if Cboe fails.
 - `distance_mode`: `weighted_rms` (default) or `euclidean`; both convert distance
-  to similarity as `1 / (1 + d**2)`.
+  to similarity as `1 / (1 + d**2)`. Quantile links are the same under either
+  distance because the two differ only by a constant factor.
 - `event_mode`: any mode from `config/event_filter.json`. The default,
   `event_day`, excludes days on which a high-impact FOMC, CPI or jobs event falls.
   The report also compares the other event modes.

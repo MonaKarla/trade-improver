@@ -1,0 +1,404 @@
+{
+  "data": {
+    "symbol": "^GSPC",
+    "source": "S&P 500 index (^GSPC) daily OHLCV from Yahoo Finance chart API, data/historical/spx_daily.csv (Stooq CSV download was behind a browser check)",
+    "path": "data/historical/spx_daily.csv",
+    "loaded_days": 1338,
+    "loaded_start": "2021-08-31",
+    "loaded_end": "2026-12-29",
+    "excluded_incomplete_features": 49,
+    "excluded_special": 159,
+    "analyzed_days": 1130,
+    "analyzed_start": "2021-11-09",
+    "analyzed_end": "2026-12-29",
+    "sha256": {
+      "market_data": {
+        "path": "data/historical/spx_daily.csv",
+        "sha256": "a5b04295ec3e3865682dd14c831d57c489c894b1c7b03507aca29ca2e52d14fe"
+      },
+      "events": {
+        "path": "event_filter/data/us_macro_events.csv",
+        "sha256": "7b6c291e116068273af13e2d9c4374c45badea87d5bccb9c8a1442724c3dcd8e"
+      }
+    }
+  },
+  "event_filter": {
+    "mode": "event_day",
+    "description": "SPECIAL if any high-impact event falls on the entry day itself.",
+    "events_path": "event_filter/data/us_macro_events.csv"
+  },
+  "similarity": {
+    "threshold_mode": "quantile",
+    "feature_mode": "price_only",
+    "distance_mode": "weighted_rms",
+    "weights": {
+      "vol_20d": 1.0,
+      "return_5d": 1.0,
+      "return_20d": 1.0,
+      "dist_ma_50": 1.0,
+      "days_to_month_end": 1.0
+    },
+    "simulated_inputs": "excluded"
+  },
+  "volatility_coverage": {},
+  "volatility_alignment": null,
+  "thresholds": [
+    {
+      "threshold_percent": 91.4493119811,
+      "total_days": 1130,
+      "days_in_sets_over_1": 1018,
+      "percent_in_sets_over_1": 90.08849557522124,
+      "connected_components": {
+        "number_of_sets": 171,
+        "singletons": 112,
+        "size_2_5": 52,
+        "size_6_20": 6,
+        "size_over_20": 1,
+        "largest_set": 823,
+        "fully_similar_sets": 145,
+        "internal_pair_percent_similar": 1.8835661950368119
+      },
+      "neighbour_sets": {
+        "number_of_sets": 1130,
+        "singletons": 112,
+        "size_2_5": 349,
+        "size_6_20": 385,
+        "size_over_20": 284,
+        "largest_set": 47,
+        "median_size": 8.0
+      },
+      "similar_pairs": 6378,
+      "percent_of_all_pairs_similar": 0.9998667471409424,
+      "quantile_percent": 1.0,
+      "distance_cutoff": 0.3057808681241305,
+      "percent_links_within_20_trading_days": 18.17184070241455,
+      "separated": {
+        "min_separation_trading_days": 20,
+        "percent_in_sets_over_1": 75.929203539823,
+        "connected_components": {
+          "number_of_sets": 303,
+          "singletons": 272,
+          "size_2_5": 29,
+          "size_6_20": 1,
+          "size_over_20": 1,
+          "largest_set": 773,
+          "fully_similar_sets": 289,
+          "internal_pair_percent_similar": 1.748549297095914
+        },
+        "neighbour_sets": {
+          "number_of_sets": 1130,
+          "singletons": 272,
+          "size_2_5": 264,
+          "size_6_20": 377,
+          "size_over_20": 217,
+          "largest_set": 43,
+          "median_size": 6.0
+        }
+      },
+      "largest_components": [
+        {
+          "size": 823,
+          "first_date": "2021-11-11",
+          "last_date": "2026-12-29",
+          "years": {
+            "2021": 31,
+            "2022": 41,
+            "2023": 203,
+            "2024": 207,
+            "2025": 168,
+            "2026": 173
+          },
+          "mean": {
+            "vol_20d": 0.12543982647934737,
+            "return_20d": 0.01612828813908379
+          }
+        },
+        {
+          "size": 11,
+          "first_date": "2022-02-28",
+          "last_date": "2026-03-31",
+          "years": {
+            "2022": 6,
+            "2025": 4,
+            "2026": 1
+          },
+          "mean": {
+            "vol_20d": 0.20573614226120593,
+            "return_20d": -0.038984252351226135
+          }
+        },
+        {
+          "size": 10,
+          "first_date": "2022-02-01",
+          "last_date": "2026-11-13",
+          "years": {
+            "2022": 4,
+            "2024": 2,
+            "2026": 4
+          },
+          "mean": {
+            "vol_20d": 0.20899500423702486,
+            "return_20d": -0.03260768516693967
+          }
+        }
+      ]
+    },
+    {
+      "threshold_percent": 88.0926440633,
+      "total_days": 1130,
+      "days_in_sets_over_1": 1073,
+      "percent_in_sets_over_1": 94.95575221238938,
+      "connected_components": {
+        "number_of_sets": 83,
+        "singletons": 57,
+        "size_2_5": 22,
+        "size_6_20": 3,
+        "size_over_20": 1,
+        "largest_set": 979,
+        "fully_similar_sets": 70,
+        "internal_pair_percent_similar": 2.663228985083663
+      },
+      "neighbour_sets": {
+        "number_of_sets": 1130,
+        "singletons": 57,
+        "size_2_5": 254,
+        "size_6_20": 303,
+        "size_over_20": 516,
+        "largest_set": 87,
+        "median_size": 17.0
+      },
+      "similar_pairs": 12757,
+      "percent_of_all_pairs_similar": 1.9998902623513644,
+      "quantile_percent": 2.0,
+      "distance_cutoff": 0.3676527723886071,
+      "percent_links_within_20_trading_days": 13.467116093125341,
+      "separated": {
+        "min_separation_trading_days": 20,
+        "percent_in_sets_over_1": 84.42477876106194,
+        "connected_components": {
+          "number_of_sets": 196,
+          "singletons": 176,
+          "size_2_5": 18,
+          "size_6_20": 1,
+          "size_over_20": 1,
+          "largest_set": 900,
+          "fully_similar_sets": 186,
+          "internal_pair_percent_similar": 2.728292784198195
+        },
+        "neighbour_sets": {
+          "number_of_sets": 1130,
+          "singletons": 176,
+          "size_2_5": 209,
+          "size_6_20": 268,
+          "size_over_20": 477,
+          "largest_set": 79,
+          "median_size": 14.0
+        }
+      },
+      "largest_components": [
+        {
+          "size": 979,
+          "first_date": "2021-11-09",
+          "last_date": "2026-12-29",
+          "years": {
+            "2021": 33,
+            "2022": 114,
+            "2023": 219,
+            "2024": 220,
+            "2025": 196,
+            "2026": 197
+          },
+          "mean": {
+            "vol_20d": 0.136217385587724,
+            "return_20d": 0.014590609511681642
+          }
+        },
+        {
+          "size": 19,
+          "first_date": "2022-03-07",
+          "last_date": "2026-12-16",
+          "years": {
+            "2022": 12,
+            "2025": 1,
+            "2026": 6
+          },
+          "mean": {
+            "vol_20d": 0.27473887965937016,
+            "return_20d": -0.05374209341639217
+          }
+        },
+        {
+          "size": 7,
+          "first_date": "2022-06-01",
+          "last_date": "2026-12-03",
+          "years": {
+            "2022": 4,
+            "2026": 3
+          },
+          "mean": {
+            "vol_20d": 0.3116583676064911,
+            "return_20d": -0.030799902549678886
+          }
+        }
+      ]
+    },
+    {
+      "threshold_percent": 81.594326862,
+      "total_days": 1130,
+      "days_in_sets_over_1": 1122,
+      "percent_in_sets_over_1": 99.29203539823008,
+      "connected_components": {
+        "number_of_sets": 18,
+        "singletons": 8,
+        "size_2_5": 9,
+        "size_6_20": 0,
+        "size_over_20": 1,
+        "largest_set": 1094,
+        "fully_similar_sets": 13,
+        "internal_pair_percent_similar": 5.334274393843859
+      },
+      "neighbour_sets": {
+        "number_of_sets": 1130,
+        "singletons": 8,
+        "size_2_5": 149,
+        "size_6_20": 214,
+        "size_over_20": 759,
+        "largest_set": 200,
+        "median_size": 47.0
+      },
+      "similar_pairs": 31894,
+      "percent_of_all_pairs_similar": 4.99996080798263,
+      "quantile_percent": 5.0,
+      "distance_cutoff": 0.47494778942142,
+      "percent_links_within_20_trading_days": 9.023640810183734,
+      "separated": {
+        "min_separation_trading_days": 20,
+        "percent_in_sets_over_1": 93.80530973451327,
+        "connected_components": {
+          "number_of_sets": 76,
+          "singletons": 70,
+          "size_2_5": 5,
+          "size_6_20": 0,
+          "size_over_20": 1,
+          "largest_set": 1043,
+          "fully_similar_sets": 71,
+          "internal_pair_percent_similar": 5.3394672677922435
+        },
+        "neighbour_sets": {
+          "number_of_sets": 1130,
+          "singletons": 70,
+          "size_2_5": 139,
+          "size_6_20": 197,
+          "size_over_20": 724,
+          "largest_set": 182,
+          "median_size": 42.5
+        }
+      },
+      "largest_components": [
+        {
+          "size": 1094,
+          "first_date": "2021-11-09",
+          "last_date": "2026-12-29",
+          "years": {
+            "2021": 33,
+            "2022": 206,
+            "2023": 219,
+            "2024": 221,
+            "2025": 201,
+            "2026": 214
+          },
+          "mean": {
+            "vol_20d": 0.14992935978453947,
+            "return_20d": 0.009896370214026826
+          }
+        },
+        {
+          "size": 5,
+          "first_date": "2025-04-16",
+          "last_date": "2025-04-23",
+          "years": {
+            "2025": 5
+          },
+          "mean": {
+            "vol_20d": 0.48927811672145294,
+            "return_20d": -0.07599815650474759
+          }
+        },
+        {
+          "size": 5,
+          "first_date": "2025-04-24",
+          "last_date": "2025-04-30",
+          "years": {
+            "2025": 5
+          },
+          "mean": {
+            "vol_20d": 0.5025358250546017,
+            "return_20d": -0.01982937298660723
+          }
+        }
+      ]
+    }
+  ],
+  "event_mode_comparison": [
+    {
+      "event_mode": "event_day",
+      "average_days": 1130,
+      "excluded_special": 159,
+      "percent_in_sets_over_1": {
+        "q 1": 90.08849557522124,
+        "q 2": 94.95575221238937,
+        "q 5": 99.29203539823008
+      }
+    },
+    {
+      "event_mode": "entry_window",
+      "average_days": 679,
+      "excluded_special": 610,
+      "percent_in_sets_over_1": {
+        "q 1": 87.48159057437408,
+        "q 2": 92.93078055964654,
+        "q 5": 98.23269513991163
+      }
+    },
+    {
+      "event_mode": "holding_period",
+      "average_days": 292,
+      "excluded_special": 997,
+      "percent_in_sets_over_1": {
+        "q 1": 80.13698630136986,
+        "q 2": 87.32876712328768,
+        "q 5": 96.23287671232876
+      }
+    },
+    {
+      "event_mode": "full_to_expiration",
+      "average_days": 1,
+      "excluded_special": 1288,
+      "percent_in_sets_over_1": {
+        "q 1": 0.0,
+        "q 2": 0.0,
+        "q 5": 0.0
+      }
+    },
+    {
+      "event_mode": "fomc_only",
+      "average_days": 263,
+      "excluded_special": 1026,
+      "percent_in_sets_over_1": {
+        "q 1": 79.84790874524715,
+        "q 2": 89.73384030418251,
+        "q 5": 97.33840304182509
+      }
+    },
+    {
+      "event_mode": "fomc_earnings",
+      "average_days": 263,
+      "excluded_special": 1026,
+      "percent_in_sets_over_1": {
+        "q 1": 79.84790874524715,
+        "q 2": 89.73384030418251,
+        "q 5": 97.33840304182509
+      }
+    }
+  ]
+}

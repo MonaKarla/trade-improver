@@ -6,7 +6,7 @@ contain the previous default values.
 
 | File | Settings |
 | --- | --- |
-| `similarity_stats.json` | Similarity thresholds, feature and distance modes, event-filter mode and output location for the descriptive similarity statistics. |
+| `similarity_stats.json` | Fixed or quantile similarity thresholds, feature modes including Cboe volatility data, distance modes, event-filter mode and output location for the descriptive similarity statistics. |
 | `feeder.json` | Data feeder: synthetic or ThinkorSwim CSV mode, synthetic symbols and generation parameters, CSV parsing, and the historical daily-data file, source description and date range. |
 | `event_filter.json` | Named event-filter modes and the fallback mode. |
 | `event_similarity.json` | Weights, scales and gating for event similarity. |

@@ -1,0 +1,97 @@
+# Similarity statistics on real market data
+
+- Data: S&P 500 index (^GSPC) daily OHLCV from Yahoo Finance chart API, data/historical/spx_daily.csv (Stooq CSV download was behind a browser check)
+- File: `data/historical/spx_daily.csv`; 1338 trading days, 2021-08-31 to 2026-12-29.
+- Excluded: 49 days without complete features (mostly the initial warm-up), then 159 SPECIAL days.
+- Event filter: `event_day` — SPECIAL if any high-impact event falls on the entry day itself. Real calendar: `event_filter/data/us_macro_events.csv`.
+- Analyzed: **1130 AVERAGE days**, 2021-11-09 to 2026-12-29.
+- Simulated `market_context`, simulated events, sentiment and modeled option Greeks are **excluded**.
+- Features (`price_only`) and weights: `vol_20d` 1, `return_5d` 1, `return_20d` 1, `dist_ma_50` 1, `days_to_month_end` 1.
+
+## Definitions
+
+Price features come from `trade_improver.condor_usecase.prepare_features`. All features are standardized (population standard deviation) over all retained AVERAGE days.
+The distance is the weighted RMS distance used by `AnalogueMatcher`: `d = sqrt(sum(w * difference**2) / sum(w))`.
+Quantile mode links two distinct days when their distance is within the nearest q of all distinct unordered pairs of retained days. The cutoff is calibrated separately for each feature mode. With N pairs, k = floor(q × N); the k-th smallest distance is the cutoff, and all distances equal to it are included. Quantiles are global: an unusual day can have no neighbours, while a typical day can have many.
+
+- **Connected components** (primary partition): each day belongs to exactly one set. Days are in the same set if connected by a chain of links. Chaining can put two dissimilar days in one component.
+- **Neighbour sets**: one overlapping set per day, containing that day and every other day directly linked to it. This matches how an analogue search selects days.
+- The percentage of dates in sets with more than one member is identical under both definitions: it counts days with at least one analogue other than themselves. The denominator is the number of analyzed AVERAGE days.
+
+| Criterion | Distance cutoff | Equivalent similarity | % of all day pairs linked | % of links less than 20 trading days apart |
+| --- | ---: | ---: | ---: | ---: |
+| q 1% | 0.3058 | 91.45% | 1.00% | 18.17% |
+| q 2% | 0.3677 | 88.09% | 2.00% | 13.47% |
+| q 5% | 0.4749 | 81.59% | 5.00% | 9.02% |
+
+## Connected components
+
+| Criterion | Days | Days with an analogue | % | Sets | Singletons | 2–5 | 6–20 | >20 | Largest |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| q 1% | 1130 | 1018 | 90.09% | 171 | 112 | 52 | 6 | 1 | 823 |
+| q 2% | 1130 | 1073 | 94.96% | 83 | 57 | 22 | 3 | 1 | 979 |
+| q 5% | 1130 | 1122 | 99.29% | 18 | 8 | 9 | 0 | 1 | 1094 |
+
+## Neighbour sets
+
+Each neighbour set includes its own day. There is one such set per analyzed day.
+
+| Criterion | % of dates in sets > 1 | Sets | Singletons | 2–5 | 6–20 | >20 | Largest | Median size |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| q 1% | 90.09% | 1130 | 112 | 349 | 385 | 284 | 47 | 8 |
+| q 2% | 94.96% | 1130 | 57 | 254 | 303 | 516 | 87 | 17 |
+| q 5% | 99.29% | 1130 | 8 | 149 | 214 | 759 | 200 | 47 |
+
+## Only days at least 20 trading days apart
+
+This diagnostic keeps the cutoff from the main analysis and removes links between days fewer than 20 trading days apart.
+
+| Criterion | Days | % with an analogue | Components | Largest component | Singletons | Neighbour sets > 1: % | Largest neighbour set | Median neighbour-set size |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| q 1% | 1130 | 75.93% | 303 | 773 | 272 | 75.93% | 43 | 6 |
+| q 2% | 1130 | 84.42% | 196 | 900 | 176 | 84.42% | 79 | 14 |
+| q 5% | 1130 | 93.81% | 76 | 1043 | 70 | 93.81% | 182 | 42.5 |
+
+## Largest components
+
+| Criterion | Days | First date | Last date | Days by year | Mean realized vol | Mean VIX | Mean VIX3M / VIX |
+| --- | ---: | --- | --- | --- | ---: | ---: | ---: |
+| q 1% | 823 | 2021-11-11 | 2026-12-29 | 2021: 31, 2022: 41, 2023: 203, 2024: 207, 2025: 168, 2026: 173 | 12.54% | — | — |
+| q 1% | 11 | 2022-02-28 | 2026-03-31 | 2022: 6, 2025: 4, 2026: 1 | 20.57% | — | — |
+| q 1% | 10 | 2022-02-01 | 2026-11-13 | 2022: 4, 2024: 2, 2026: 4 | 20.90% | — | — |
+| q 2% | 979 | 2021-11-09 | 2026-12-29 | 2021: 33, 2022: 114, 2023: 219, 2024: 220, 2025: 196, 2026: 197 | 13.62% | — | — |
+| q 2% | 19 | 2022-03-07 | 2026-12-16 | 2022: 12, 2025: 1, 2026: 6 | 27.47% | — | — |
+| q 2% | 7 | 2022-06-01 | 2026-12-03 | 2022: 4, 2026: 3 | 31.17% | — | — |
+| q 5% | 1094 | 2021-11-09 | 2026-12-29 | 2021: 33, 2022: 206, 2023: 219, 2024: 221, 2025: 201, 2026: 214 | 14.99% | — | — |
+| q 5% | 5 | 2025-04-16 | 2025-04-23 | 2025: 5 | 48.93% | — | — |
+| q 5% | 5 | 2025-04-24 | 2025-04-30 | 2025: 5 | 50.25% | — | — |
+
+## Other event-filter modes
+
+Features are restandardized and quantile cutoffs recalculated within each retained set.
+
+| Event mode | AVERAGE days | Excluded SPECIAL | % with analogue at q 1% | % with analogue at q 2% | % with analogue at q 5% |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `event_day` | 1130 | 159 | 90.09% | 94.96% | 99.29% |
+| `entry_window` | 679 | 610 | 87.48% | 92.93% | 98.23% |
+| `holding_period` | 292 | 997 | 80.14% | 87.33% | 96.23% |
+| `full_to_expiration` | 1 | 1288 | 0.00% | 0.00% | 0.00% |
+| `fomc_only` | 263 | 1026 | 79.85% | 89.73% | 97.34% |
+| `fomc_earnings` | 263 | 1026 | 79.85% | 89.73% | 97.34% |
+
+## Interpretation
+
+- At q 1%, the largest component contains 823 of 1130 days (72.83%). 1.88% of pairs within components are directly similar.
+- At q 2%, the largest component contains 979 of 1130 days (86.64%). 2.66% of pairs within components are directly similar.
+- At q 5%, the largest component contains 1094 of 1130 days (96.81%). 5.33% of pairs within components are directly similar.
+- Connected components still chain together through intermediate days, so they do not form distinct market regimes. Quantile calibration reduces the number of links and makes each day's direct neighbour set smaller, but it does not remove this chaining.
+- This is a descriptive, two-sided analysis: a day may match both earlier and later days, and standardization uses the whole sample. It is not a backtest and does not show predictive value.
+- Quantile cutoffs also use the whole sample. They make the share of linked pairs comparable across feature modes; they do not establish that the linked days behave alike in the future.
+
+## Reproduce
+
+```bash
+python scripts/similarity_stats.py
+```
+
+Settings: `config/similarity_stats.json`; data file and dates: the `historical` section of `config/feeder.json`. Each `membership_<criterion>.csv` lists every analyzed date, its component and its direct neighbours. Quantile files are named `membership_q_<percent>.csv`.

@@ -1,10 +1,36 @@
 {
+  "threshold_mode": "quantile",
+  "quantiles_percent": [
+    1.0,
+    2.0,
+    5.0
+  ],
   "thresholds_percent": [
     70.0,
     75.0,
     80.0
   ],
-  "feature_mode": "price_only",
+  "feature_mode": "price_vol",
+  "compare_feature_modes": true,
+  "volatility": {
+    "paths": {
+      "VIX": "data/historical/cboe_VIX_History.csv",
+      "VIX9D": "data/historical/cboe_VIX9D_History.csv",
+      "VIX3M": "data/historical/cboe_VIX3M_History.csv",
+      "SKEW": "data/historical/cboe_SKEW_History.csv",
+      "VVIX": "data/historical/cboe_VVIX_History.csv"
+    },
+    "missing_data": "forward_fill",
+    "max_fill_calendar_days": 5,
+    "weights": {
+      "cboe_vix": 1.0,
+      "vix3m_to_vix": 1.0,
+      "vix9d_to_vix": 1.0,
+      "cboe_skew": 1.0,
+      "vix_minus_realized_vol": 1.0,
+      "cboe_vvix": 1.0
+    }
+  },
   "distance_mode": "weighted_rms",
   "event_mode": "event_day",
   "events_path": "event_filter/data/us_macro_events.csv",
