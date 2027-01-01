@@ -18,6 +18,7 @@ contain the previous default values.
 | `synthetic.json` | Synthetic data generation and the similarity weights used by the feasibility examples. |
 | `event_sources.json` | Event calendar for the SPX similarity (none, simulated or real FOMC/CPI dates), optional real VIX close, and their similarity weights. |
 | `walk_forward.json` | Walk-forward out-of-sample evaluation: rolling or expanding mode, window sizes, gap, analogue counts, and the null check. |
+| `pricing.json` | Option pricing mode (`vix_surface` default or `realized_vol`), Cboe VIX9D/VIX/VIX3M/SKEW surface paths, SKEW smile parameters, and bid/ask half-spread per leg. |
 | `execution.json` | Execution and fill model for condor entries: mid-price fills or a realistic model with a modeled bid/ask spread, per-contract commissions, a fill window, trade-through for resting limits, and combo or independent leg fills. |
 | `evaluation.json` | Baseline comparison: bootstrap samples, block length, confidence level, spacing of the non-overlapping subsample, and the random-shift seed. |
 

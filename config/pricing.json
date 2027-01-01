@@ -1,0 +1,18 @@
+{
+  "model": "vix_surface",
+  "half_spread_per_leg": 0.1,
+  "spread_vol_multiplier": 1.0,
+  "reference_vol": 0.15,
+  "skew_slope_scale": 0.25,
+  "smile_curvature": 0.02,
+  "min_iv": 0.05,
+  "max_iv": 2.0,
+  "volatility_paths": {
+    "VIX": "data/historical/cboe_VIX_History.csv",
+    "VIX9D": "data/historical/cboe_VIX9D_History.csv",
+    "VIX3M": "data/historical/cboe_VIX3M_History.csv",
+    "SKEW": "data/historical/cboe_SKEW_History.csv"
+  },
+  "missing_data": "forward_fill",
+  "max_fill_calendar_days": 5
+}

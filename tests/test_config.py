@@ -20,6 +20,7 @@ from market_context.context import load_market_context_config  # noqa: E402
 from trade_improver.analogues import load_analogues_config  # noqa: E402
 from trade_improver.backtest import BacktestConfig, load_backtest_config  # noqa: E402
 from trade_improver.condor_usecase import load_condor_config  # noqa: E402
+from trade_improver.pricing import load_pricing_config  # noqa: E402
 from trade_improver.synthetic import load_synthetic_config  # noqa: E402
 from event_filter.similarity import EventSimilarityConfig  # noqa: E402
 
@@ -35,6 +36,7 @@ LOADERS = {
     "backtest": load_backtest_config,
     "analogues": load_analogues_config,
     "synthetic": load_synthetic_config,
+    "pricing": load_pricing_config,
     "event_similarity": lambda path=None: asdict(EventSimilarityConfig.from_config(path)),
 }
 

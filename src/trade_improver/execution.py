@@ -55,7 +55,7 @@ from config.loader import load_settings, require
 
 from .actions import Action, Trade, apply_action
 from .backtest import DEFAULT_EXIT
-from .pricing import option_value
+from .pricing import PricingConfig, leg_volatility, option_value
 
 MODELS = ("mid", "realistic")
 LEG_MODES = ("combo", "independent")
@@ -159,12 +159,26 @@ def half_spread(config: ExecutionConfig, vol: float) -> float:
     return config.half_spread_per_leg * scale
 
 
-def _leg_mids(legs, expiration, data: pd.DataFrame, k: int) -> list[float]:
+def _leg_mids(
+    legs,
+    expiration,
+    data: pd.DataFrame,
+    k: int,
+    pricing_config: PricingConfig | None = None,
+) -> list[float]:
     row = data.iloc[k]
-    years = max((expiration - pd.Timestamp(data.index[k])).days, 0) / 365.0
-    vol = float(row["implied_volatility"])
+    dte_days = float(max((expiration - pd.Timestamp(data.index[k])).days, 0))
+    years = dte_days / 365.0
+    spot = float(row["close"])
     return [
-        option_value(leg.kind, float(row["close"]), leg.strike, years, vol)[0] for leg in legs
+        option_value(
+            leg.kind,
+            spot,
+            leg.strike,
+            years,
+            leg_volatility(row, leg.strike, dte_days, config=pricing_config),
+        )[0]
+        for leg in legs
     ]
 
 
@@ -176,17 +190,30 @@ def _contracts(legs) -> int:
     return int(sum(abs(leg.quantity) for leg in legs))
 
 
-def executable_credit(legs, expiration, data: pd.DataFrame, k: int,
-                      config: ExecutionConfig) -> float:
+def executable_credit(
+    legs,
+    expiration,
+    data: pd.DataFrame,
+    k: int,
+    config: ExecutionConfig,
+    pricing_config: PricingConfig | None = None,
+) -> float:
     """Credit received for selling the combo at the close of day k, after the spread."""
-    mids = _leg_mids(legs, expiration, data, k)
+    mids = _leg_mids(legs, expiration, data, k, pricing_config)
     mid_credit = -sum(leg.quantity * m for leg, m in zip(legs, mids))
     return mid_credit - half_spread(config, _vol(data, k)) * _contracts(legs)
 
 
-def _close_value(legs, expiration, data: pd.DataFrame, k: int, config: ExecutionConfig) -> float:
+def _close_value(
+    legs,
+    expiration,
+    data: pd.DataFrame,
+    k: int,
+    config: ExecutionConfig,
+    pricing_config: PricingConfig | None = None,
+) -> float:
     """Cash flow from closing the legs at the close of day k, after the spread."""
-    mids = _leg_mids(legs, expiration, data, k)
+    mids = _leg_mids(legs, expiration, data, k, pricing_config)
     value = sum(leg.quantity * m for leg, m in zip(legs, mids))
     return value - half_spread(config, _vol(data, k)) * _contracts(legs)
 
@@ -204,6 +231,7 @@ def simulate_realistic_entry(
     *,
     limit_step: float,
     strike_step: float,
+    pricing_config: PricingConfig | None = None,
 ) -> FillResult:
     """Apply one entry shift under the realistic execution model."""
     if "implied_volatility" not in data.columns:
@@ -223,15 +251,15 @@ def simulate_realistic_entry(
     last = min(entry + config.fill_window_days - 1, exit_i - 1)
 
     if order.market:
-        credit = executable_credit(legs, seed.expiration, data, entry, config)
+        credit = executable_credit(legs, seed.expiration, data, entry, config, pricing_config)
         pnl = (credit - commission * total
-               + _close_value(legs, seed.expiration, data, exit_i, config) - commission * total)
+               + _close_value(legs, seed.expiration, data, exit_i, config, pricing_config) - commission * total)
         return FillResult(float(pnl), FILLED, total, total, entry, float(credit))
 
     limit = order.limit_price
     if config.leg_mode == "combo":
         for k in range(entry, last + 1):
-            credit = executable_credit(legs, seed.expiration, data, k, config)
+            credit = executable_credit(legs, seed.expiration, data, k, config, pricing_config)
             if k == entry and credit >= limit - 1e-12:
                 price = credit
             elif k > entry and credit >= limit + config.trade_through - 1e-12:
@@ -245,7 +273,7 @@ def simulate_realistic_entry(
 
     # Independent legs: split the combo limit across legs in proportion to
     # each leg's contribution to the modeled mid credit at the entry close.
-    mids0 = _leg_mids(legs, seed.expiration, data, entry)
+    mids0 = _leg_mids(legs, seed.expiration, data, entry, pricing_config)
     contribution = [-leg.quantity * m for leg, m in zip(legs, mids0)]
     weight_sum = sum(abs(c) for c in contribution)
     mid_credit0 = sum(contribution)
@@ -262,7 +290,7 @@ def simulate_realistic_entry(
     fill_price: list[float | None] = [None] * len(legs)
     fill_day = -1
     for k in range(entry, last + 1):
-        mids = _leg_mids(legs, seed.expiration, data, k)
+        mids = _leg_mids(legs, seed.expiration, data, k, pricing_config)
         hs = half_spread(config, _vol(data, k))
         for j, leg in enumerate(legs):
             if fill_price[j] is not None:
@@ -292,5 +320,5 @@ def simulate_realistic_entry(
         return FillResult(float(pnl), FILLED, n_filled, total, fill_day, float(entry_cash))
     part = tuple(legs[j] for j in filled_idx)
     pnl = (entry_cash - commission * n_filled
-           + _close_value(part, seed.expiration, data, last, config) - commission * n_filled)
+           + _close_value(part, seed.expiration, data, last, config, pricing_config) - commission * n_filled)
     return FillResult(float(pnl), PARTIAL, n_filled, total, fill_day, float(entry_cash))

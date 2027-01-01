@@ -279,7 +279,8 @@ PYTHONPATH=src python examples/baseline_comparison_spx.py   # baselines and sign
 | `src/trade_improver/feeder.py` | Validated settings for the scanner feeders and configured historical daily data (`config/feeder.json`). |
 | `src/trade_improver/state.py` | Build point-in-time state vectors. |
 | `src/trade_improver/actions.py` | Define trades/legs; enumerate and apply shift actions. |
-| `src/trade_improver/pricing.py` | Toy Black-Scholes prices and Greeks; limit-fill checks. |
+| `src/trade_improver/vol_surface.py` | Cboe VIX9D/VIX/VIX3M DTE interpolation and SKEW-based smile. |
+| `src/trade_improver/pricing.py` | Configurable option pricer (`vix_surface` default, `realized_vol` selectable) with bid/ask half-spread (`config/pricing.json`). |
 | `src/trade_improver/sentiment.py` | Interface for scoring text with the Grok API (currently a stub). |
 | `src/trade_improver/analogues.py` | In-memory state→action→outcome store and weighted nearest-neighbour matching. |
 | `src/trade_improver/backtest.py` | Chronological walk-forward harness across entry, adjustment, exit. |
