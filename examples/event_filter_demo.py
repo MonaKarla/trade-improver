@@ -95,8 +95,10 @@ def pipeline_part() -> None:
 
 def impact_part() -> None:
     print("=== 3. DESCRIPTIVE EVENT-DAY MOVES, S&P 500 daily closes (not a forecast) ===")
+    from trade_improver.feeder import filter_historical_dates, historical_path
+
     table = event_day_moves(
-        load_close_csv(ROOT / "data" / "historical" / "spx_daily.csv"),
+        filter_historical_dates(load_close_csv(historical_path())),
         bundled_macro_events().events(),
     )
     print(f"   {'group':<18} {'days':>5} {'mean |move| %':>14} {'median |move| %':>16}")

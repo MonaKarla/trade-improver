@@ -16,15 +16,28 @@ See FEEDER_README.md for the interface and the CSV formats.
 
 from __future__ import annotations
 
+import copy
 import csv
 import math
 import re
+import sys
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Protocol, Sequence
 
 import numpy as np
+
+_ROOT = Path(__file__).resolve().parents[1]
+for _p in (str(_ROOT), str(_ROOT / "src")):
+    if _p not in sys.path:
+        sys.path.append(_p)
+
+from trade_improver.feeder import load_feeder_config, resolve_path  # noqa: E402
+
+_CONFIG = load_feeder_config()
+_SYN = _CONFIG["synthetic"]
+_TOS = _CONFIG["tos_csv"]
 
 
 def _norm_cdf(x: float) -> float:
@@ -100,15 +113,15 @@ class SyntheticSymbol:
     liquidity: float  # 1.0 = very liquid; lower = thinner
 
 
-DEFAULT_SYNTHETIC_SYMBOLS: tuple[SyntheticSymbol, ...] = (
-    SyntheticSymbol("IWM", 221.40, 0.22, 1.0),
-    SyntheticSymbol("IJR", 112.75, 0.21, 0.8),
-    SyntheticSymbol("MDY", 236.10, 0.19, 0.6),
-    SyntheticSymbol("XLF", 52.30, 0.18, 0.7),    # below the $80 floor
-    SyntheticSymbol("EEM", 91.20, 0.20, 0.5),
-    SyntheticSymbol("TLT", 88.60, 0.15, 0.7),
-    SyntheticSymbol("XLE", 268.90, 0.24, 0.5),   # above the $250 ceiling
-)
+def _symbols(settings) -> tuple[SyntheticSymbol, ...]:
+    return tuple(
+        SyntheticSymbol(x["symbol"], x["price"], x["iv"], x["liquidity"])
+        for x in settings["symbols"]
+    )
+
+
+# By default XLF and XLE fall below and above the scanner's price filters on purpose.
+DEFAULT_SYNTHETIC_SYMBOLS: tuple[SyntheticSymbol, ...] = _symbols(_SYN)
 
 
 class SyntheticChainProvider:
@@ -125,52 +138,59 @@ class SyntheticChainProvider:
 
     def __init__(
         self,
-        seed: int = 20261229,
-        as_of: date = date(2026, 12, 29),
+        seed: int = _SYN["seed"],
+        as_of: date = date.fromisoformat(_SYN["as_of"]),
         symbols: Sequence[SyntheticSymbol] = DEFAULT_SYNTHETIC_SYMBOLS,
-        expiration_dtes: Sequence[int] = (9, 17, 24, 31, 38, 52),
+        expiration_dtes: Sequence[int] = tuple(_SYN["expiration_dtes"]),
     ) -> None:
+        self._settings = _SYN
         self.seed = seed
         self.as_of = as_of
         self.symbols = tuple(symbols)
         self.expiration_dtes = tuple(expiration_dtes)
 
     @staticmethod
-    def _strike_step(price: float) -> float:
-        return 1.0 if price < 150 else 2.5 if price < 300 else 5.0
+    def _strike_step(price: float, settings: dict | None = None) -> float:
+        c = _SYN if settings is None else settings
+        for band in c["strike_bands"]:
+            if price < band["below_price"]:
+                return float(band["step"])
+        return float(c["strike_step_above"])
 
     def rows(self) -> list[ChainRow]:
+        c = self._settings
         rng = np.random.default_rng(self.seed)
         out: list[ChainRow] = []
         for sym in self.symbols:
-            step = self._strike_step(sym.price)
-            lo = math.floor(sym.price * 0.75 / step) * step
-            hi = math.ceil(sym.price * 1.25 / step) * step
+            step = self._strike_step(sym.price, c)
+            lo = math.floor(sym.price * c["strike_min_ratio"] / step) * step
+            hi = math.ceil(sym.price * c["strike_max_ratio"] / step) * step
             n = int(round((hi - lo) / step)) + 1
             strikes = [round(lo + i * step, 2) for i in range(n)]
             for dte in self.expiration_dtes:
                 expiration = self.as_of + timedelta(days=dte)
-                years = dte / 365.0
+                years = dte / c["days_per_year"]
                 for strike in strikes:
                     m = math.log(strike / sym.price)
                     for right in ("put", "call"):
                         # Mild skew: OTM puts and OTM calls carry higher IV.
                         iv = sym.iv
                         if right == "put" and m < 0:
-                            iv += 0.25 * -m
+                            iv += c["put_skew"] * -m
                         if right == "call" and m > 0:
-                            iv += 0.10 * m
+                            iv += c["call_skew"] * m
                         value, delta = _bs_price_delta(right, sym.price, strike, years, iv)
                         # Liquidity falls with distance from spot and with tenor.
-                        near = math.exp(-((m / 0.08) ** 2))
-                        tenor = math.exp(-dte / 60.0)
-                        base = 20000.0 * sym.liquidity * near * tenor
-                        oi = int(base * rng.uniform(0.4, 1.6)) + int(rng.integers(0, 40))
-                        vol = int(base * 0.15 * rng.uniform(0.2, 1.8))
-                        tick = 0.01
-                        width = tick * (1 + int(3 * (1 - near) / max(sym.liquidity, 0.1)))
-                        width += 0.01 * int(value > 3.0) + 0.02 * int(value > 8.0)
-                        mid = max(round(value / tick) * tick, 0.01)
+                        near = math.exp(-((m / c["liquidity_width"]) ** 2))
+                        tenor = math.exp(-dte / c["tenor_decay_days"])
+                        base = c["base_open_interest"] * sym.liquidity * near * tenor
+                        oi = int(base * rng.uniform(c["open_interest_noise_min"], c["open_interest_noise_max"])) + int(rng.integers(0, c["open_interest_extra_max"]))
+                        vol = int(base * c["volume_ratio"] * rng.uniform(c["volume_noise_min"], c["volume_noise_max"]))
+                        tick = c["tick"]
+                        width = tick * (1 + int(c["spread_liquidity_factor"] * (1 - near) / max(sym.liquidity, c["min_liquidity"])))
+                        width += (c["low_value_spread"] * int(value > c["low_value_threshold"])
+                                  + c["high_value_spread"] * int(value > c["high_value_threshold"]))
+                        mid = max(round(value / tick) * tick, c["min_mid"])
                         half = round(width / 2 / tick) * tick
                         bid = max(round(mid - half, 2), 0.0)
                         ask = round(mid + max(half, tick), 2)
@@ -200,9 +220,10 @@ class SyntheticChainProvider:
 # --------------------------------------------------------------------------- #
 
 
-def _parse_number(text: str) -> float | None:
+def _parse_number(text: str, settings: dict | None = None) -> float | None:
+    c = _TOS if settings is None else settings
     t = (text or "").strip().replace(",", "").replace("$", "")
-    if t in ("", "-", "--", "N/A", "n/a"):
+    if t in c["missing_values"]:
         return None
     pct = t.endswith("%")
     if pct:
@@ -214,9 +235,10 @@ def _parse_number(text: str) -> float | None:
     return v / 100.0 if pct else v
 
 
-def _parse_date(text: str) -> date | None:
+def _parse_date(text: str, settings: dict | None = None) -> date | None:
+    c = _TOS if settings is None else settings
     t = (text or "").strip()
-    for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%m/%d/%y", "%d %b %y", "%d %b %Y"):
+    for fmt in c["date_formats"]:
         try:
             return datetime.strptime(t, fmt).date()
         except ValueError:
@@ -267,15 +289,25 @@ class TosCsvProvider:
 
     def __init__(
         self,
-        path: str | Path,
+        path: str | Path | None = None,
         as_of: date | None = None,
         underlying: str | None = None,
         underlying_price: float | None = None,
+        *,
+        config: dict | None = None,
     ) -> None:
-        self.path = Path(path)
-        self.as_of = as_of or date.today()
-        self.underlying = underlying
-        self.underlying_price = underlying_price
+        self._settings = _TOS if config is None else copy.deepcopy(config["tos_csv"])
+        c = self._settings
+        if path is not None:
+            self.path = Path(path)
+        elif c["path"] is not None:
+            self.path = resolve_path(c["path"])
+        else:
+            raise ValueError("TosCsvProvider needs a CSV path; pass one or set tos_csv.path in config/feeder.json.")
+        configured_as_of = date.fromisoformat(c["as_of"]) if c["as_of"] is not None else None
+        self.as_of = as_of or configured_as_of or date.today()
+        self.underlying = c["underlying"] if underlying is None else underlying
+        self.underlying_price = c["underlying_price"] if underlying_price is None else underlying_price
         self.skipped_rows = 0
 
     @staticmethod
@@ -302,30 +334,24 @@ class TosCsvProvider:
             ask=ask,
             mid=mid if mid is not None else round((bid + ask) / 2, 4),
             delta=delta,
-            iv=iv if iv is not None else 0.0,
+            iv=iv if iv is not None else self._settings["default_iv"],
             open_interest=int(oi or 0),
             volume=int(vol or 0),
         )
 
     def rows(self) -> list[ChainRow]:
-        with self.path.open(newline="", encoding="utf-8-sig") as fh:
-            table = [row for row in csv.reader(fh)]
+        with self.path.open(newline="", encoding=self._settings["encoding"]) as fh:
+            table = [row for row in csv.reader(fh, delimiter=self._settings["delimiter"])]
         self.skipped_rows = 0
         for row in table:
             names = {self._norm(c) for c in row}
-            if {"strike", "bid", "ask"} <= names and ({"right", "type", "putcall"} & names):
+            if {"strike", "bid", "ask"} <= names and (set(self._settings["aliases"]["right"]) & names):
                 return self._read_flat(table, row)
         return self._read_grid(table)
 
     def _read_flat(self, table: list[list[str]], header: list[str]) -> list[ChainRow]:
         idx = {self._norm(c): i for i, c in enumerate(header)}
-        alias = {
-            "openinterest": ("openinterest", "openint", "oi"),
-            "volume": ("volume", "vol"),
-            "iv": ("iv", "implvol", "impliedvolatility"),
-            "right": ("right", "type", "putcall"),
-            "underlyingprice": ("underlyingprice", "underlyinglast", "spot"),
-        }
+        alias = self._settings["aliases"]
 
         def get(row: list[str], key: str) -> str | None:
             for k in alias.get(key, (key,)):
@@ -338,11 +364,11 @@ class TosCsvProvider:
         for row in table[table.index(header) + 1:]:
             if not any(c.strip() for c in row):
                 continue
-            exp = _parse_date(get(row, "expiration") or "")
+            exp = _parse_date(get(row, "expiration") or "", self._settings)
             right = _RIGHTS.get((get(row, "right") or "").strip().lower())
-            strike = _parse_number(get(row, "strike") or "")
+            strike = _parse_number(get(row, "strike") or "", self._settings)
             und = (get(row, "underlying") or self.underlying or "").strip()
-            price = _parse_number(get(row, "underlyingprice") or "")
+            price = _parse_number(get(row, "underlyingprice") or "", self._settings)
             if price is None:
                 price = self.underlying_price
             if exp is None or right is None or strike is None or not und or price is None:
@@ -350,14 +376,14 @@ class TosCsvProvider:
                 continue
             r = self._make_row(
                 und, price, exp, right, strike,
-                _parse_number(get(row, "bid") or ""),
-                _parse_number(get(row, "ask") or ""),
-                _parse_number(get(row, "delta") or ""),
-                _parse_number(get(row, "openinterest") or ""),
-                _parse_number(get(row, "volume") or ""),
-                _parse_number(get(row, "mid") or ""),
-                _parse_number(get(row, "iv") or ""),
-                _parse_number(get(row, "dte") or ""),
+                _parse_number(get(row, "bid") or "", self._settings),
+                _parse_number(get(row, "ask") or "", self._settings),
+                _parse_number(get(row, "delta") or "", self._settings),
+                _parse_number(get(row, "openinterest") or "", self._settings),
+                _parse_number(get(row, "volume") or "", self._settings),
+                _parse_number(get(row, "mid") or "", self._settings),
+                _parse_number(get(row, "iv") or "", self._settings),
+                _parse_number(get(row, "dte") or "", self._settings),
             )
             if r is not None:
                 out.append(r)
@@ -366,13 +392,13 @@ class TosCsvProvider:
     def _read_grid(self, table: list[list[str]]) -> list[ChainRow]:
         underlying = self.underlying
         price = self.underlying_price
-        for row in table[:15]:
+        for row in table[:self._settings["grid_header_rows"]]:
             cells = [c.strip() for c in row if c.strip()]
             if len(cells) >= 2 and self._norm(cells[0]) in ("underlying", "symbol"):
                 underlying = underlying or cells[1]
             for i, c in enumerate(cells[:-1]):
                 if self._norm(c) in ("last", "mark", "underlyingprice") and price is None:
-                    price = _parse_number(cells[i + 1])
+                    price = _parse_number(cells[i + 1], self._settings)
             if underlying is None and len(cells) == 1 and re.fullmatch(r"[A-Z][A-Z.]{0,5}", cells[0]):
                 underlying = cells[0]
         if not underlying or price is None:
@@ -395,12 +421,12 @@ class TosCsvProvider:
                 continue
             joined = " ".join(c.strip() for c in row if c.strip())
             exp_match = re.match(r"^(\d{1,2}\s+[A-Za-z]{3}\s+\d{2,4})\b", joined)
-            if exp_match and strike_i < len(row) and _parse_number(row[strike_i]) is None:
-                expiration = _parse_date(exp_match.group(1))
+            if exp_match and strike_i < len(row) and _parse_number(row[strike_i], self._settings) is None:
+                expiration = _parse_date(exp_match.group(1), self._settings)
                 continue
             if strike_i >= len(row):
                 continue
-            strike = _parse_number(row[strike_i])
+            strike = _parse_number(row[strike_i], self._settings)
             if strike is None or expiration is None:
                 continue
             sides = (
@@ -411,7 +437,7 @@ class TosCsvProvider:
                 vals: dict[str, float | None] = {}
                 for i in cols:
                     if i < len(row) and header[i] and header[i] not in vals:
-                        vals[header[i]] = _parse_number(row[i])
+                        vals[header[i]] = _parse_number(row[i], self._settings)
                 oi = next((vals[k] for k in ("openint", "openinterest", "oi") if k in vals), None)
                 vol = next((vals[k] for k in ("volume", "vol") if k in vals), None)
                 iv = next((vals[k] for k in ("implvol", "iv") if k in vals), None)
@@ -422,3 +448,42 @@ class TosCsvProvider:
                 if r is not None:
                     out.append(r)
         return out
+
+
+def provider_from_config(
+    config: dict | str | Path | None = None,
+    *,
+    mode: str | None = None,
+    path: str | Path | None = None,
+    as_of: date | None = None,
+    underlying: str | None = None,
+    underlying_price: float | None = None,
+) -> SyntheticChainProvider | TosCsvProvider:
+    """Build the selected feeder. A supplied CSV path selects ThinkorSwim CSV."""
+    if config is None:
+        c = _CONFIG
+    elif isinstance(config, dict):
+        from trade_improver.feeder import validate_feeder_config
+        validate_feeder_config(config)
+        c = config
+    else:
+        c = load_feeder_config(config)
+    selected = mode or ("tos_csv" if path is not None else c["mode"])
+    if selected == "synthetic":
+        if path is not None:
+            raise ValueError("A CSV path cannot be used with the synthetic feeder.")
+        syn = c["synthetic"]
+        provider = SyntheticChainProvider(
+            seed=syn["seed"],
+            as_of=date.fromisoformat(syn["as_of"]),
+            symbols=_symbols(syn),
+            expiration_dtes=syn["expiration_dtes"],
+        )
+        provider._settings = copy.deepcopy(syn)
+        return provider
+    if selected == "tos_csv":
+        return TosCsvProvider(
+            path, as_of=as_of, underlying=underlying,
+            underlying_price=underlying_price, config=c,
+        )
+    raise ValueError(f"Unknown feeder mode: {selected!r}")

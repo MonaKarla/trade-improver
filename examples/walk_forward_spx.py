@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 
-from trade_improver.data import load_ohlcv  # noqa: E402
+from trade_improver.feeder import historical_path, load_historical_ohlcv  # noqa: E402
 from trade_improver.walk_forward import (  # noqa: E402
     MODES,
     NULL_CHECKS,
@@ -29,7 +29,7 @@ from trade_improver.walk_forward import (  # noqa: E402
     summarize,
 )
 
-DATA = ROOT / "data" / "historical" / "spx_daily.csv"
+DATA = historical_path()
 
 
 def format_walk_forward(result, label: str = "price-only similarity") -> str:
@@ -98,7 +98,7 @@ def main() -> None:
     args = parser.parse_args()
     if not DATA.exists():
         raise SystemExit(f"Missing {DATA}. See README for the data source.")
-    data = load_ohlcv(DATA)
+    data = load_historical_ohlcv()
     kwargs = {"mode": args.mode} if args.mode else {}
     result = run_walk_forward_eval(data, **kwargs)
     assert_no_look_ahead(result)

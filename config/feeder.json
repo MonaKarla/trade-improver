@@ -1,0 +1,149 @@
+{
+  "mode": "synthetic",
+  "synthetic": {
+    "seed": 20261229,
+    "as_of": "2026-12-29",
+    "symbols": [
+      {
+        "symbol": "IWM",
+        "price": 221.4,
+        "iv": 0.22,
+        "liquidity": 1.0
+      },
+      {
+        "symbol": "IJR",
+        "price": 112.75,
+        "iv": 0.21,
+        "liquidity": 0.8
+      },
+      {
+        "symbol": "MDY",
+        "price": 236.1,
+        "iv": 0.19,
+        "liquidity": 0.6
+      },
+      {
+        "symbol": "XLF",
+        "price": 52.3,
+        "iv": 0.18,
+        "liquidity": 0.7
+      },
+      {
+        "symbol": "EEM",
+        "price": 91.2,
+        "iv": 0.2,
+        "liquidity": 0.5
+      },
+      {
+        "symbol": "TLT",
+        "price": 88.6,
+        "iv": 0.15,
+        "liquidity": 0.7
+      },
+      {
+        "symbol": "XLE",
+        "price": 268.9,
+        "iv": 0.24,
+        "liquidity": 0.5
+      }
+    ],
+    "expiration_dtes": [
+      9,
+      17,
+      24,
+      31,
+      38,
+      52
+    ],
+    "strike_bands": [
+      {
+        "below_price": 150.0,
+        "step": 1.0
+      },
+      {
+        "below_price": 300.0,
+        "step": 2.5
+      }
+    ],
+    "strike_step_above": 5.0,
+    "strike_min_ratio": 0.75,
+    "strike_max_ratio": 1.25,
+    "days_per_year": 365.0,
+    "put_skew": 0.25,
+    "call_skew": 0.1,
+    "liquidity_width": 0.08,
+    "tenor_decay_days": 60.0,
+    "base_open_interest": 20000.0,
+    "open_interest_noise_min": 0.4,
+    "open_interest_noise_max": 1.6,
+    "open_interest_extra_max": 40,
+    "volume_ratio": 0.15,
+    "volume_noise_min": 0.2,
+    "volume_noise_max": 1.8,
+    "tick": 0.01,
+    "spread_liquidity_factor": 3.0,
+    "min_liquidity": 0.1,
+    "low_value_threshold": 3.0,
+    "low_value_spread": 0.01,
+    "high_value_threshold": 8.0,
+    "high_value_spread": 0.02,
+    "min_mid": 0.01
+  },
+  "tos_csv": {
+    "path": null,
+    "as_of": null,
+    "underlying": null,
+    "underlying_price": null,
+    "encoding": "utf-8-sig",
+    "delimiter": ",",
+    "default_iv": 0.0,
+    "grid_header_rows": 15,
+    "date_formats": [
+      "%Y-%m-%d",
+      "%m/%d/%Y",
+      "%m/%d/%y",
+      "%d %b %y",
+      "%d %b %Y"
+    ],
+    "missing_values": [
+      "",
+      "-",
+      "--",
+      "N/A",
+      "n/a"
+    ],
+    "aliases": {
+      "openinterest": [
+        "openinterest",
+        "openint",
+        "oi"
+      ],
+      "volume": [
+        "volume",
+        "vol"
+      ],
+      "iv": [
+        "iv",
+        "implvol",
+        "impliedvolatility"
+      ],
+      "right": [
+        "right",
+        "type",
+        "putcall"
+      ],
+      "underlyingprice": [
+        "underlyingprice",
+        "underlyinglast",
+        "spot"
+      ]
+    }
+  },
+  "historical": {
+    "symbol": "^GSPC",
+    "path": "data/historical/spx_daily.csv",
+    "source": "S&P 500 index (^GSPC) daily OHLCV from Yahoo Finance chart API, data/historical/spx_daily.csv (Stooq CSV download was behind a browser check)",
+    "start_date": null,
+    "end_date": null
+  }
+}

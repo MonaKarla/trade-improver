@@ -179,7 +179,7 @@ def load_settings(
             if high is not None and value > high:
                 raise ValueError(f"{where}: must be <= {high}, got {value!r}")
 
-    def merge(where, base, values, top=False):
+    def merge(where, base, values, top=False, prefix=""):
         if not isinstance(values, dict):
             raise ValueError(f"{where}: expected an object.")
         unknown = sorted(set(values) - set(base))
@@ -189,13 +189,14 @@ def load_settings(
         for key, value in values.items():
             template = base[key]
             loc = f"{where}.{key}"
-            if top and key in nullable:
+            setting = f"{prefix}.{key}" if prefix else key
+            if setting in nullable:
                 if value is None:
                     out[key] = None
                     continue
-                template = nullable[key]
+                template = nullable[setting]
             checked = (
-                merge(loc, template, value)
+                merge(loc, template, value, prefix=setting)
                 if isinstance(template, dict)
                 else _check_value(loc, value, template)
             )

@@ -23,12 +23,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 
-from trade_improver.data import load_ohlcv  # noqa: E402
+from trade_improver.feeder import historical_path, load_historical_ohlcv  # noqa: E402
 from trade_improver.evaluation import compare_rules, format_comparison  # noqa: E402
 from trade_improver.execution import DEFAULT_EXECUTION, LEG_MODES  # noqa: E402
 from trade_improver.walk_forward import assert_no_look_ahead, run_walk_forward_eval  # noqa: E402
 
-DATA = ROOT / "data" / "historical" / "spx_daily.csv"
+DATA = historical_path()
 
 
 def main() -> None:
@@ -39,7 +39,7 @@ def main() -> None:
     args = parser.parse_args()
     if not DATA.exists():
         raise SystemExit(f"Missing {DATA}. See README for the data source.")
-    data = load_ohlcv(DATA)
+    data = load_historical_ohlcv()
     runs = []
     if args.execution in ("both", "mid"):
         runs.append(("mid-price fills (original)", None))

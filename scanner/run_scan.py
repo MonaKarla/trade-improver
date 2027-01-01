@@ -28,6 +28,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # Repo root first, and drop this script's own folder so that scanner/scanner.py
 # does not shadow the scanner package.
 sys.path = [str(ROOT)] + [p for p in sys.path if p and Path(p).resolve() != ROOT / "scanner"]
+if str(ROOT / "src") not in sys.path:
+    sys.path.append(str(ROOT / "src"))
 
 from event_filter import (  # noqa: E402
     SIMULATED_EVENTS_BANNER,
@@ -42,7 +44,8 @@ from event_filter import (  # noqa: E402
     list_modes,
     load_modes,
 )
-from event_filter.compare import compare_modes, format_comparison  # noqa: E402
+from event_filter.compare import compare_modes, format_comparison
+from trade_improver.feeder import FEEDER_MODES, get_feeder_config as _active_feeder_config, load_feeder_config  # noqa: E402
 from market_context import (  # noqa: E402
     SIMULATED_CONTEXT_BANNER,
     SimulatedMarketContextProvider,
@@ -52,8 +55,7 @@ from scanner import (  # noqa: E402
     SYNTHETIC_BANNER,
     MarketContext,
     ScanConfig,
-    SyntheticChainProvider,
-    TosCsvProvider,
+    provider_from_config,
     format_table,
     scan,
 )
@@ -64,6 +66,10 @@ def main() -> None:
     parser.add_argument("--top", type=int, default=15, help="rows to print")
     parser.add_argument("--scanner-config", type=Path, default=None, metavar="PATH",
                         help="scanner thresholds JSON file (default: config/scanner.json)")
+    parser.add_argument("--feeder-config", type=Path, default=None, metavar="PATH",
+                        help="feeder settings JSON file (default: config/feeder.json)")
+    parser.add_argument("--feeder", choices=FEEDER_MODES, default=None,
+                        help="data source mode (default: mode in the feeder config)")
     parser.add_argument("--tos-csv", type=Path, help="ThinkorSwim option-chain CSV export")
     parser.add_argument("--underlying", help="symbol, if the CSV does not contain it")
     parser.add_argument("--price", type=float, help="underlying price, if the CSV does not contain it")
@@ -153,14 +159,25 @@ def main() -> None:
         args.event_filter == "simulated" or args.event_filter.startswith("csv:")
     ):
         parser.error("--event-filter must be 'simulated' or 'csv:PATH'")
-    if args.tos_csv and args.event_filter == "simulated":
+    try:
+        feeder_cfg = load_feeder_config(args.feeder_config) if args.feeder_config is not None else _active_feeder_config()
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+    if args.tos_csv and args.feeder == "synthetic":
+        parser.error("--tos-csv cannot be used with --feeder synthetic")
+    feeder_mode = args.feeder or ("tos_csv" if args.tos_csv else feeder_cfg["mode"])
+    use_tos = feeder_mode == "tos_csv"
+    if use_tos and args.tos_csv is None and feeder_cfg["tos_csv"]["path"] is None:
+        parser.error("--feeder tos_csv requires --tos-csv or tos_csv.path in the feeder config")
+
+    if use_tos and args.event_filter == "simulated":
         parser.error(
             "refusing --event-filter simulated together with --tos-csv: artificial event "
             "dates must not filter a scan of a real ThinkorSwim chain. Use "
             "--event-filter csv:PATH with real event dates."
         )
 
-    if args.tos_csv and args.context == "simulated":
+    if use_tos and args.context == "simulated":
         parser.error(
             "refusing --context simulated together with --tos-csv: artificial context "
             "must not tilt a scan of a real ThinkorSwim chain. Drop --context, or "
@@ -176,13 +193,14 @@ def main() -> None:
     context = MarketContext()
     snapshot = None
 
-    if args.tos_csv:
-        provider = TosCsvProvider(
-            args.tos_csv, as_of=args.as_of, underlying=args.underlying,
+    if use_tos:
+        provider = provider_from_config(
+            feeder_cfg, mode="tos_csv", path=args.tos_csv,
+            as_of=args.as_of, underlying=args.underlying,
             underlying_price=args.price,
         )
     else:
-        provider = SyntheticChainProvider()
+        provider = provider_from_config(feeder_cfg, mode="synthetic")
 
     if args.context == "simulated":
         context_provider = (SimulatedMarketContextProvider() if args.context_seed is None
@@ -202,7 +220,7 @@ def main() -> None:
             event_provider = SimulatedEventProvider(tickers=tickers)
         else:
             event_provider = CsvEventProvider(args.event_filter[4:])
-        if args.tos_csv and event_provider.is_simulated:
+        if use_tos and event_provider.is_simulated:
             parser.error(
                 "refusing a simulated event calendar together with --tos-csv: artificial "
                 "event dates must not filter a scan of a real ThinkorSwim chain."

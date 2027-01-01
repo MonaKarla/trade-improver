@@ -276,6 +276,7 @@ PYTHONPATH=src python examples/baseline_comparison_spx.py   # baselines and sign
 | Path | Purpose |
 | --- | --- |
 | `src/trade_improver/data.py` | Load daily OHLCV, tick aggregates, holidays, scheduled events. |
+| `src/trade_improver/feeder.py` | Validated settings for the scanner feeders and configured historical daily data (`config/feeder.json`). |
 | `src/trade_improver/state.py` | Build point-in-time state vectors. |
 | `src/trade_improver/actions.py` | Define trades/legs; enumerate and apply shift actions. |
 | `src/trade_improver/pricing.py` | Toy Black-Scholes prices and Greeks; limit-fill checks. |
@@ -319,6 +320,10 @@ only.
 
 ## Using your own historical data
 
+Set `historical.path`, `historical.symbol`, `historical.source` and the optional
+inclusive date range in `config/feeder.json` to use another file in the historical
+examples.
+
 Save a CSV with `date, open, high, low, close, volume` and optional `sentiment`,
 `tick_imbalance`, `implied_volatility` columns. Every row must contain only
 information known by that date's close; events are ignored before their
@@ -347,7 +352,7 @@ python scanner/run_scan.py --tos-csv chain.csv --underlying IWM --price 221.40
 ```
 
 The scanner logic is separate from its data feed. Feeder details, including
-the ThinkorSwim CSV format, are in [scanner/FEEDER_README.md](scanner/FEEDER_README.md).
+the ThinkorSwim CSV format and [config/feeder.json](config/feeder.json), are in [scanner/FEEDER_README.md](scanner/FEEDER_README.md).
 
 ## Market context (simulated)
 

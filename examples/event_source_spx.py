@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "examples"))
 
 from trade_improver.condor_usecase import run_usecase  # noqa: E402
-from trade_improver.data import load_ohlcv  # noqa: E402
+from trade_improver.feeder import historical_path, load_historical_ohlcv  # noqa: E402
 from trade_improver.event_sources import (  # noqa: E402
     EVENT_SOURCES,
     VIX_SOURCES,
@@ -34,7 +34,7 @@ from trade_improver.walk_forward import (  # noqa: E402
 )
 from walk_forward_spx import format_walk_forward  # noqa: E402
 
-DATA = ROOT / "data" / "historical" / "spx_daily.csv"
+DATA = historical_path()
 
 
 def in_sample_line(data, label, kwargs) -> str:
@@ -79,7 +79,7 @@ def main() -> None:
     parser.add_argument("--compare", action="store_true",
                         help="run none, simulated, real, and real + VIX")
     args = parser.parse_args()
-    data = load_ohlcv(DATA)
+    data = load_historical_ohlcv()
     if args.compare:
         for ev, vx in (("none", "none"), ("simulated", "none"), ("real", "none"), ("real", "fred")):
             run_one(data, ev, vx, args.mode)

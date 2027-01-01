@@ -30,11 +30,11 @@ from trade_improver.condor_usecase import (  # noqa: E402
     scan_condor,
     with_iv_proxy,
 )
-from trade_improver.data import load_ohlcv  # noqa: E402
+from trade_improver.feeder import historical_path, load_historical_ohlcv  # noqa: E402
 from trade_improver.execution import DEFAULT_EXECUTION, LEG_MODES, simulate_realistic_entry  # noqa: E402
 from trade_improver.walk_forward import assert_no_look_ahead, run_walk_forward_eval  # noqa: E402
 
-DATA = ROOT / "data" / "historical" / "spx_daily.csv"
+DATA = historical_path()
 
 
 def fill_status_counts(data, decisions, execution) -> dict:
@@ -71,7 +71,7 @@ def main() -> None:
     args = parser.parse_args()
     if not DATA.exists():
         raise SystemExit(f"Missing {DATA}. See README for the data source.")
-    data = load_ohlcv(DATA)
+    data = load_historical_ohlcv()
     realistic = replace(DEFAULT_EXECUTION, model="realistic", fill_window_days=args.fill_window,
                         leg_mode=args.leg_mode, half_spread_per_leg=args.half_spread)
 

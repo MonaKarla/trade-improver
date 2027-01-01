@@ -7,6 +7,7 @@ from .providers import (
     SyntheticChainProvider,
     SyntheticSymbol,
     TosCsvProvider,
+    provider_from_config,
 )
 from .scanner import (
     BEAR_CALL,
@@ -24,7 +25,7 @@ from .scanner import (
 
 __all__ = [
     "SYNTHETIC_BANNER", "ChainProvider", "ChainRow", "SyntheticChainProvider",
-    "SyntheticSymbol", "TosCsvProvider", "BEAR_CALL", "BULL_PUT", "MarketContext",
+    "SyntheticSymbol", "TosCsvProvider", "provider_from_config", "BEAR_CALL", "BULL_PUT", "MarketContext",
     "ScanConfig", "SpreadCandidate", "find_spreads", "format_table",
     "prob_otm_from_delta", "rank_candidates", "scan", "size_position",
 ]

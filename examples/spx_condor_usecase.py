@@ -16,19 +16,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from trade_improver.condor_usecase import format_report, run_usecase
-from trade_improver.data import load_ohlcv
+from trade_improver.feeder import get_feeder_config, historical_path, load_historical_ohlcv
 
-DATA = ROOT / "data" / "historical" / "spx_daily.csv"
-SOURCE_NOTE = (
-    "S&P 500 index (^GSPC) daily OHLCV from Yahoo Finance chart API, "
-    "data/historical/spx_daily.csv (Stooq CSV download was behind a browser check)"
-)
+DATA = historical_path()
+SOURCE_NOTE = get_feeder_config()["historical"]["source"]
 
 
 def main() -> None:
     if not DATA.exists():
         raise SystemExit(f"Missing {DATA}. See README for the data source.")
-    data = load_ohlcv(DATA)
+    data = load_historical_ohlcv()
     result = run_usecase(data, n_similar=50, years=5)
     print(format_report(data, result, SOURCE_NOTE))
 

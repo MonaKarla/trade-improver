@@ -16,8 +16,51 @@ real chains are needed.
 | `scanner/providers.py` | `ChainRow`, `ChainProvider`, `SyntheticChainProvider`, `TosCsvProvider` |
 | `scanner/scanner.py` | Filters, spread construction, sizing, ranking, `MarketContext` |
 | `scanner/run_scan.py` | Runnable scan (synthetic by default, `--tos-csv` for an export) |
+| `config/feeder.json`, `src/trade_improver/feeder.py` | Validated feeder settings and historical daily-data loading |
 | `src/trade_improver/scanner.py` | Thin re-export of the `scanner` package |
 | `tests/test_scanner.py` | Unit tests |
+
+## Configuration
+
+`config/feeder.json` holds the feeder settings. The checked-in values reproduce
+the previous defaults. The shared loader rejects unknown keys, duplicate keys,
+wrong types and invalid values.
+
+| Setting | Meaning |
+| --- | --- |
+| `mode` | `synthetic` (default) or `tos_csv`. |
+| `synthetic` | Seed, as-of date, symbols with price, IV and liquidity, expiration days, strike bands and ranges, volatility skew, liquidity and spread parameters. These prices remain synthetic. |
+| `tos_csv` | CSV path, as-of date, fallback underlying and price, encoding, delimiter, default IV, grid header depth, date formats, missing-value markers and flat-layout column aliases. |
+| `historical` | Historical daily data: symbol (a label), CSV path, source description, and inclusive `start_date` / `end_date`. Used by the SPX examples and `examples/event_filter_demo.py`. |
+
+Null dates and fallbacks keep the previous behavior: a null ThinkorSwim
+`as_of` means today, and null historical dates load the whole file. A null
+`tos_csv.path` requires a path from the CLI or constructor.
+Relative paths **in the configuration file** are resolved against the repository
+root. A path passed directly to the CLI or constructor remains relative to the
+current working directory. Column aliases are normalized to lowercase letters
+only (for example `openint`).
+
+```bash
+python scanner/run_scan.py --feeder-config my_feeder.json
+python scanner/run_scan.py --feeder synthetic --feeder-config my_feeder.json
+TRADE_IMPROVER_CONFIG_FEEDER=my_feeder.json PYTHONPATH=src python examples/spx_condor_usecase.py
+```
+
+Explicit constructor arguments and CLI options take precedence. `--tos-csv PATH`
+selects the ThinkorSwim CSV mode. `--feeder synthetic` or `--feeder tos_csv`
+overrides the configured mode. As before, the CLI `--as-of` applies only to
+ThinkorSwim CSV; set `synthetic.as_of` for synthetic chains.
+Configured ThinkorSwim CSV input also refuses simulated market context and
+simulated events.
+
+```python
+from scanner import provider_from_config
+from trade_improver.feeder import load_feeder_config, load_historical_ohlcv
+
+provider = provider_from_config("my_feeder.json")
+history = load_historical_ohlcv(load_feeder_config("my_feeder.json"))
+```
 
 ## Row schema: `ChainRow`
 
