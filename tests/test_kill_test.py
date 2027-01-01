@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -101,3 +102,47 @@ def test_causal_neighbours_no_lookahead_and_monotonicity():
     # Too little history returns empty match.
     early = causal_neighbours(table, 30, quantile_percent=5.0, min_separation_trading_days=20, min_history_days=50)
     assert early.cutoff is None and early.neighbour_indices == ()
+
+
+def test_neighbour_vote_policy_abstains_and_selects_best():
+    import pandas as pd
+    from trade_improver.actions import UNCHANGED, Action
+    from trade_improver.kill_test import ReplayTable, choose_neighbour_action
+
+    actions = (UNCHANGED, Action(strike_steps=1), Action(delay=1))
+    names = [a.name for a in actions]
+    positions = np.arange(6, dtype=int)
+    # Action 1: huge mean improvement (+10 on day 0, -1 on days 1..5 -> agreement 1/6, must abstain)
+    # Action 2: steady +0.5 on 4 of 6 days, -0.1 on 2 of 6 -> agreement 4/6 > 0.5, mean > 0 -> wins
+    imp = pd.DataFrame(
+        {
+            "unchanged": [0.0] * 6,
+            "strike_up": [10.0, -1.0, -1.0, -1.0, -1.0, -1.0],
+            "wait_1d": [0.5, 0.5, 0.5, 0.5, -0.1, -0.1],
+        },
+        index=positions,
+    )
+    table = ReplayTable(
+        dates=pd.bdate_range("2023-01-02", periods=6),
+        positions=positions,
+        actions=actions,
+        pnl=imp.copy(),
+        filled=pd.DataFrame(True, index=positions, columns=names),
+        improvement=imp,
+        features=pd.DataFrame({"f": np.arange(6.0)}, index=positions),
+        weights={"f": 1.0},
+    )
+
+    # Fewer than min_neighbours -> abstain.
+    c_few = choose_neighbour_action(table, (0, 1, 2, 3), min_neighbours=5)
+    assert c_few.action == UNCHANGED and c_few.abstained and c_few.reason == "too_few_neighbours"
+
+    # Enough neighbours -> strike_up rejected by low agreement, wait_1d selected.
+    c_ok = choose_neighbour_action(table, tuple(range(6)), min_neighbours=5, min_agreement=0.5)
+    assert c_ok.action == Action(delay=1)
+    assert not c_ok.abstained
+    assert c_ok.agreement == pytest.approx(4 / 6)
+
+    # Stricter agreement (0.75) rejects wait_1d too -> abstain.
+    c_strict = choose_neighbour_action(table, tuple(range(6)), min_neighbours=5, min_agreement=0.75)
+    assert c_strict.action == UNCHANGED and c_strict.abstained and c_strict.reason == "no_agreed_improvement"

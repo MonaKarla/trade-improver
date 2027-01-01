@@ -314,3 +314,46 @@ def causal_neighbours(
     matched_local = np.flatnonzero(dists <= cutoff)
     matched = tuple(int(eligible[i]) for i in matched_local)
     return CausalMatch(row_index, day_pos, int(len(eligible)), cutoff, matched)
+
+
+@dataclass(frozen=True)
+class PolicyChoice:
+    action: Action
+    mean_improvement: float
+    agreement: float
+    abstained: bool
+    reason: str
+
+
+def choose_neighbour_action(
+    table: ReplayTable,
+    neighbour_indices: tuple[int, ...],
+    *,
+    min_neighbours: int = 5,
+    min_agreement: float = 0.5,
+) -> PolicyChoice:
+    """Pick the action with best mean improvement among neighbours, or abstain.
+
+    Abstains (returns UNCHANGED) when fewer than min_neighbours exist or when
+    no non-raw action beats raw with strictly positive mean improvement and
+    agreement > min_agreement.
+    """
+    if len(neighbour_indices) < min_neighbours:
+        return PolicyChoice(UNCHANGED, 0.0, 0.0, True, "too_few_neighbours")
+
+    idx = list(neighbour_indices)
+    best: tuple[float, float, int, Action] | None = None
+    for action in table.actions:
+        if action == UNCHANGED:
+            continue
+        diffs = table.improvement[action.name].iloc[idx].to_numpy(dtype=float)
+        mean_imp = float(diffs.mean())
+        agreement = float(np.mean(diffs > 1e-12))
+        if mean_imp > 1e-12 and agreement > min_agreement:
+            rank = (mean_imp, agreement, -action.complexity)
+            if best is None or rank > (best[0], best[1], best[2]):
+                best = (mean_imp, agreement, -action.complexity, action)
+
+    if best is None:
+        return PolicyChoice(UNCHANGED, 0.0, 0.0, True, "no_agreed_improvement")
+    return PolicyChoice(best[3], best[0], best[1], False, "adjusted")
