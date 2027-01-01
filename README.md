@@ -290,6 +290,7 @@ PYTHONPATH=src python examples/baseline_comparison_spx.py   # baselines and sign
 | `src/trade_improver/condor_usecase.py` | Iron-condor builder, similarity search, scanner, shift simulation, report. |
 | `src/trade_improver/synthetic.py` | Synthetic data generator with a planted, labeled pattern. |
 | `src/trade_improver/feasibility_charts.py` | Charts for the feasibility demo. |
+| `src/trade_improver/similarity_stats.py` | Descriptive similarity-set statistics on real historical data; CLI `scripts/similarity_stats.py`. |
 | `examples/spx_condor_usecase.py` | End-to-end run on real S&P 500 daily data. |
 | `examples/feasibility_demo.py` | End-to-end run on synthetic data, with charts. |
 | `examples/demo.py` | Minimal offline synthetic demo. |
@@ -379,6 +380,28 @@ Selectable modes are defined in [config/event_filter.json](config/event_filter.j
 and chosen with `--event-mode NAME`; compare them with `--compare-event-modes`.
 It also offers opt-in event-similarity criteria for analogue matching,
 applied only among AVERAGE days.
+
+## Similarity statistics
+
+```bash
+python scripts/similarity_stats.py --event-mode event_day
+```
+
+Groups AVERAGE days of real historical data at the thresholds in
+[config/similarity_stats.json](config/similarity_stats.json) and reports the
+share of days that have at least one similar day. Simulated inputs are excluded.
+See [results/similarity_stats/summary.md](results/similarity_stats/summary.md).
+
+- `feature_mode`: `price_only` (default SPX features), `real_events` (adds real
+  FOMC/CPI proximity) or `real_events_vix` (also adds real VIX). Weights for the
+  latter two come from `config/event_sources.json`.
+- `distance_mode`: `weighted_rms` (default) or `euclidean`; both convert distance
+  to similarity as `1 / (1 + d**2)`.
+- `event_mode`: any mode from `config/event_filter.json`. The default,
+  `event_day`, excludes days on which a high-impact FOMC, CPI or jobs event falls.
+  The report also compares the other event modes.
+- `min_separation_trading_days`: additional diagnostic that ignores matches
+  closer than this many trading days; 0 disables it.
 
 ## Configuration
 

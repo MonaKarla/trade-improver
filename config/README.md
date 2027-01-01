@@ -6,6 +6,7 @@ contain the previous default values.
 
 | File | Settings |
 | --- | --- |
+| `similarity_stats.json` | Similarity thresholds, feature and distance modes, event-filter mode and output location for the descriptive similarity statistics. |
 | `feeder.json` | Data feeder: synthetic or ThinkorSwim CSV mode, synthetic symbols and generation parameters, CSV parsing, and the historical daily-data file, source description and date range. |
 | `event_filter.json` | Named event-filter modes and the fallback mode. |
 | `event_similarity.json` | Weights, scales and gating for event similarity. |
@@ -56,5 +57,6 @@ same way. The other modules provide `load_market_context_config`,
 `load_analogues_config`, `load_backtest_config`, `load_synthetic_config` and
 `load_walk_forward_config` and
 `load_event_sources_config`.
-The feeder is loaded with `trade_improver.feeder.load_feeder_config`.
+The feeder is loaded with `trade_improver.feeder.load_feeder_config` and the
+similarity statistics with `trade_improver.similarity_stats.load_similarity_stats_config`.
 Event modes are loaded with `event_filter.load_modes`.

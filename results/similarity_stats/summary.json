@@ -1,0 +1,325 @@
+{
+  "data": {
+    "symbol": "^GSPC",
+    "source": "S&P 500 index (^GSPC) daily OHLCV from Yahoo Finance chart API, data/historical/spx_daily.csv (Stooq CSV download was behind a browser check)",
+    "path": "data/historical/spx_daily.csv",
+    "loaded_days": 1338,
+    "loaded_start": "2021-08-31",
+    "loaded_end": "2026-12-29",
+    "excluded_incomplete_features": 49,
+    "excluded_special": 159,
+    "analyzed_days": 1130,
+    "analyzed_start": "2021-11-09",
+    "analyzed_end": "2026-12-29",
+    "sha256": {
+      "market_data": {
+        "path": "data/historical/spx_daily.csv",
+        "sha256": "a5b04295ec3e3865682dd14c831d57c489c894b1c7b03507aca29ca2e52d14fe"
+      },
+      "events": {
+        "path": "event_filter/data/us_macro_events.csv",
+        "sha256": "7b6c291e116068273af13e2d9c4374c45badea87d5bccb9c8a1442724c3dcd8e"
+      }
+    }
+  },
+  "event_filter": {
+    "mode": "event_day",
+    "description": "SPECIAL if any high-impact event falls on the entry day itself.",
+    "events_path": "event_filter/data/us_macro_events.csv"
+  },
+  "similarity": {
+    "feature_mode": "price_only",
+    "distance_mode": "weighted_rms",
+    "weights": {
+      "vol_20d": 1.0,
+      "return_5d": 1.0,
+      "return_20d": 1.0,
+      "dist_ma_50": 1.0,
+      "days_to_month_end": 1.0
+    },
+    "simulated_inputs": "excluded"
+  },
+  "thresholds": [
+    {
+      "threshold_percent": 70.0,
+      "total_days": 1130,
+      "days_in_sets_over_1": 1128,
+      "percent_in_sets_over_1": 99.82300884955752,
+      "connected_components": {
+        "number_of_sets": 7,
+        "singletons": 2,
+        "size_2_5": 4,
+        "size_6_20": 0,
+        "size_over_20": 1,
+        "largest_set": 1113,
+        "fully_similar_sets": 4,
+        "internal_pair_percent_similar": 13.684370414897261
+      },
+      "neighbour_sets": {
+        "number_of_sets": 1130,
+        "singletons": 2,
+        "size_2_5": 28,
+        "size_6_20": 142,
+        "size_over_20": 958,
+        "largest_set": 384,
+        "median_size": 144.5
+      },
+      "similar_pairs": 84686,
+      "percent_of_all_pairs_similar": 13.276060731950116,
+      "alternative_distance": {
+        "distance_mode": "euclidean",
+        "percent_in_sets_over_1": 88.76106194690266,
+        "connected_components": {
+          "number_of_sets": 191,
+          "singletons": 127,
+          "size_2_5": 58,
+          "size_6_20": 5,
+          "size_over_20": 1,
+          "largest_set": 809,
+          "fully_similar_sets": 162,
+          "internal_pair_percent_similar": 1.6615155100256487
+        },
+        "neighbour_sets": {
+          "number_of_sets": 1130,
+          "singletons": 127,
+          "size_2_5": 370,
+          "size_6_20": 427,
+          "size_over_20": 206,
+          "largest_set": 42,
+          "median_size": 7.0
+        }
+      },
+      "separated": {
+        "min_separation_trading_days": 20,
+        "percent_in_sets_over_1": 98.14159292035399,
+        "connected_components": {
+          "number_of_sets": 23,
+          "singletons": 21,
+          "size_2_5": 1,
+          "size_6_20": 0,
+          "size_over_20": 1,
+          "largest_set": 1106,
+          "fully_similar_sets": 21,
+          "internal_pair_percent_similar": 12.997244169225029
+        },
+        "neighbour_sets": {
+          "number_of_sets": 1130,
+          "singletons": 21,
+          "size_2_5": 30,
+          "size_6_20": 141,
+          "size_over_20": 938,
+          "largest_set": 371,
+          "median_size": 134.5
+        }
+      }
+    },
+    {
+      "threshold_percent": 75.0,
+      "total_days": 1130,
+      "days_in_sets_over_1": 1128,
+      "percent_in_sets_over_1": 99.82300884955752,
+      "connected_components": {
+        "number_of_sets": 7,
+        "singletons": 2,
+        "size_2_5": 4,
+        "size_6_20": 0,
+        "size_over_20": 1,
+        "largest_set": 1113,
+        "fully_similar_sets": 4,
+        "internal_pair_percent_similar": 9.55785874490185
+      },
+      "neighbour_sets": {
+        "number_of_sets": 1130,
+        "singletons": 2,
+        "size_2_5": 54,
+        "size_6_20": 173,
+        "size_over_20": 901,
+        "largest_set": 303,
+        "median_size": 96.0
+      },
+      "similar_pairs": 59149,
+      "percent_of_all_pairs_similar": 9.272674541649357,
+      "alternative_distance": {
+        "distance_mode": "euclidean",
+        "percent_in_sets_over_1": 83.98230088495575,
+        "connected_components": {
+          "number_of_sets": 271,
+          "singletons": 181,
+          "size_2_5": 86,
+          "size_6_20": 3,
+          "size_over_20": 1,
+          "largest_set": 717,
+          "fully_similar_sets": 246,
+          "internal_pair_percent_similar": 1.3284032305147417
+        },
+        "neighbour_sets": {
+          "number_of_sets": 1130,
+          "singletons": 181,
+          "size_2_5": 427,
+          "size_6_20": 477,
+          "size_over_20": 45,
+          "largest_set": 29,
+          "median_size": 5.0
+        }
+      },
+      "separated": {
+        "min_separation_trading_days": 20,
+        "percent_in_sets_over_1": 97.61061946902655,
+        "connected_components": {
+          "number_of_sets": 30,
+          "singletons": 27,
+          "size_2_5": 2,
+          "size_6_20": 0,
+          "size_over_20": 1,
+          "largest_set": 1099,
+          "fully_similar_sets": 29,
+          "internal_pair_percent_similar": 9.11075274341886
+        },
+        "neighbour_sets": {
+          "number_of_sets": 1130,
+          "singletons": 27,
+          "size_2_5": 71,
+          "size_6_20": 169,
+          "size_over_20": 863,
+          "largest_set": 282,
+          "median_size": 89.0
+        }
+      }
+    },
+    {
+      "threshold_percent": 80.0,
+      "total_days": 1130,
+      "days_in_sets_over_1": 1124,
+      "percent_in_sets_over_1": 99.46902654867256,
+      "connected_components": {
+        "number_of_sets": 13,
+        "singletons": 6,
+        "size_2_5": 6,
+        "size_6_20": 0,
+        "size_over_20": 1,
+        "largest_set": 1104,
+        "fully_similar_sets": 9,
+        "internal_pair_percent_similar": 6.187549681055834
+      },
+      "neighbour_sets": {
+        "number_of_sets": 1130,
+        "singletons": 6,
+        "size_2_5": 118,
+        "size_6_20": 212,
+        "size_over_20": 794,
+        "largest_set": 227,
+        "median_size": 58.0
+      },
+      "similar_pairs": 37675,
+      "percent_of_all_pairs_similar": 5.906237017644246,
+      "alternative_distance": {
+        "distance_mode": "euclidean",
+        "percent_in_sets_over_1": 75.84070796460178,
+        "connected_components": {
+          "number_of_sets": 370,
+          "singletons": 273,
+          "size_2_5": 89,
+          "size_6_20": 7,
+          "size_over_20": 1,
+          "largest_set": 599,
+          "fully_similar_sets": 344,
+          "internal_pair_percent_similar": 1.1202577150086668
+        },
+        "neighbour_sets": {
+          "number_of_sets": 1130,
+          "singletons": 273,
+          "size_2_5": 494,
+          "size_6_20": 363,
+          "size_over_20": 0,
+          "largest_set": 19,
+          "median_size": 3.0
+        }
+      },
+      "separated": {
+        "min_separation_trading_days": 20,
+        "percent_in_sets_over_1": 95.22123893805309,
+        "connected_components": {
+          "number_of_sets": 58,
+          "singletons": 54,
+          "size_2_5": 2,
+          "size_6_20": 1,
+          "size_over_20": 1,
+          "largest_set": 1063,
+          "fully_similar_sets": 56,
+          "internal_pair_percent_similar": 6.113117835359643
+        },
+        "neighbour_sets": {
+          "number_of_sets": 1130,
+          "singletons": 54,
+          "size_2_5": 128,
+          "size_6_20": 176,
+          "size_over_20": 772,
+          "largest_set": 208,
+          "median_size": 53.0
+        }
+      }
+    }
+  ],
+  "event_mode_comparison": [
+    {
+      "event_mode": "event_day",
+      "average_days": 1130,
+      "excluded_special": 159,
+      "percent_in_sets_over_1": {
+        "70": 99.82300884955752,
+        "75": 99.82300884955752,
+        "80": 99.46902654867257
+      }
+    },
+    {
+      "event_mode": "entry_window",
+      "average_days": 679,
+      "excluded_special": 610,
+      "percent_in_sets_over_1": {
+        "70": 99.85272459499264,
+        "75": 99.41089837997055,
+        "80": 98.52724594992637
+      }
+    },
+    {
+      "event_mode": "holding_period",
+      "average_days": 292,
+      "excluded_special": 997,
+      "percent_in_sets_over_1": {
+        "70": 98.97260273972603,
+        "75": 98.28767123287672,
+        "80": 96.57534246575342
+      }
+    },
+    {
+      "event_mode": "full_to_expiration",
+      "average_days": 1,
+      "excluded_special": 1288,
+      "percent_in_sets_over_1": {
+        "70": 0.0,
+        "75": 0.0,
+        "80": 0.0
+      }
+    },
+    {
+      "event_mode": "fomc_only",
+      "average_days": 263,
+      "excluded_special": 1026,
+      "percent_in_sets_over_1": {
+        "70": 99.61977186311786,
+        "75": 99.23954372623575,
+        "80": 97.33840304182509
+      }
+    },
+    {
+      "event_mode": "fomc_earnings",
+      "average_days": 263,
+      "excluded_special": 1026,
+      "percent_in_sets_over_1": {
+        "70": 99.61977186311786,
+        "75": 99.23954372623575,
+        "80": 97.33840304182509
+      }
+    }
+  ]
+}

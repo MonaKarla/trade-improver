@@ -1,0 +1,14 @@
+{
+  "thresholds_percent": [
+    70.0,
+    75.0,
+    80.0
+  ],
+  "feature_mode": "price_only",
+  "distance_mode": "weighted_rms",
+  "event_mode": "event_day",
+  "events_path": "event_filter/data/us_macro_events.csv",
+  "output_dir": "results/similarity_stats",
+  "min_separation_trading_days": 20,
+  "compare_event_modes": true
+}
