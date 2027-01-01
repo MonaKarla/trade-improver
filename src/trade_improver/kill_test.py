@@ -43,6 +43,8 @@ from .condor_usecase import (
 from .execution import DEFAULT_EXECUTION, ExecutionConfig, simulate_realistic_entry
 from .feeder import ROOT, get_feeder_config, historical_path, load_historical_ohlcv, resolve_path
 from .pricing import DEFAULT_PRICING, PricingConfig, mark, prepare_priced_data
+from scipy.spatial.distance import pdist
+
 from .similarity_stats import load_similarity_stats_config
 from .volatility import add_volatility_features
 
@@ -234,3 +236,81 @@ def replay_action_grid(
         features=feat,
         weights=dict(weights),
     )
+
+
+@dataclass(frozen=True)
+class CausalMatch:
+    """Strictly walk-forward neighbour match for one test day."""
+
+    row_index: int              # index into ReplayTable
+    day_position: int           # position in the underlying OHLCV frame
+    past_pool_size: int
+    cutoff: float | None
+    neighbour_indices: tuple[int, ...]   # indices into ReplayTable
+
+
+def eligible_past_indices(
+    positions: np.ndarray,
+    row_index: int,
+    *,
+    min_separation_trading_days: int = 20,
+) -> np.ndarray:
+    """Indices j < row_index separated by >= min_separation and fully resolved."""
+    t = int(positions[row_index])
+    max_pos = min(t - int(min_separation_trading_days), t - FINAL_EXIT)
+    past = positions[:row_index]
+    return np.flatnonzero(past <= max_pos)
+
+
+def _past_quantile_cutoff(z_past: np.ndarray, weights: np.ndarray, quantile_percent: float) -> float:
+    """Distance cutoff for the nearest q% of distinct unordered pairs in the past pool."""
+    if len(z_past) < 2:
+        return -1.0
+    w_norm = weights / weights.sum()
+    dists = pdist(z_past * np.sqrt(w_norm), metric="euclidean")
+    k = int(np.floor(len(dists) * quantile_percent / 100.0 + 1e-9))
+    if k <= 0:
+        return -1.0
+    k = min(k, len(dists))
+    return float(np.partition(dists, k - 1)[k - 1])
+
+
+def causal_neighbours(
+    table: ReplayTable,
+    row_index: int,
+    *,
+    quantile_percent: float = 1.0,
+    min_separation_trading_days: int = 20,
+    min_history_days: int = 120,
+) -> CausalMatch:
+    """Find past analogues for row_index using strictly past standardization and quantile."""
+    eligible = eligible_past_indices(
+        table.positions,
+        row_index,
+        min_separation_trading_days=min_separation_trading_days,
+    )
+    day_pos = int(table.positions[row_index])
+    if len(eligible) < min_history_days:
+        return CausalMatch(row_index, day_pos, int(len(eligible)), None, ())
+
+    cols = list(table.weights)
+    w = np.asarray([table.weights[c] for c in cols], dtype=float)
+    x_all = table.features[cols].to_numpy(dtype=float)
+    x_past = x_all[eligible]
+    x_today = x_all[row_index]
+
+    mean = x_past.mean(axis=0)
+    scale = x_past.std(axis=0)
+    scale[scale < 1e-12] = 1.0
+    z_past = (x_past - mean) / scale
+    z_today = (x_today - mean) / scale
+
+    cutoff = _past_quantile_cutoff(z_past, w, quantile_percent)
+    if cutoff < 0:
+        return CausalMatch(row_index, day_pos, int(len(eligible)), None, ())
+
+    diff = z_past - z_today
+    dists = np.sqrt(((diff * diff) * w).sum(axis=1) / w.sum())
+    matched_local = np.flatnonzero(dists <= cutoff)
+    matched = tuple(int(eligible[i]) for i in matched_local)
+    return CausalMatch(row_index, day_pos, int(len(eligible)), cutoff, matched)
