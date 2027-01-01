@@ -98,3 +98,39 @@ def test_attach_vol_surface_no_lookahead(tmp_path):
     surf, _ = attach_vol_surface(ohlcv, paths=paths)
     assert surf["cboe_vix"].iloc[2] == pytest.approx(16.0)
     assert surf["cboe_skew"].iloc[2] == pytest.approx(130.0)
+
+
+def test_skew_to_risk_neutral_skewness():
+    from trade_improver.vol_surface import skew_to_risk_neutral_skewness
+
+    assert skew_to_risk_neutral_skewness(100.0) == pytest.approx(0.0)
+    assert skew_to_risk_neutral_skewness(135.0) == pytest.approx(-3.5)
+    with pytest.raises(ValueError):
+        skew_to_risk_neutral_skewness(0.0)
+
+
+def test_strike_iv_atm_put_skew_and_clamping():
+    from trade_improver.vol_surface import strike_iv
+
+    spot = 5000.0
+    atm = 0.18
+    dte = 30.0
+    # ATM strike equals atm_iv regardless of SKEW.
+    assert strike_iv(atm, spot, spot, dte, 135.0) == pytest.approx(atm)
+    # SKEW = 100 produces a symmetric smile around ATM in log-moneyness.
+    put_sym = strike_iv(atm, spot, spot * math.exp(-0.05), dte, 100.0)
+    call_sym = strike_iv(atm, spot, spot * math.exp(0.05), dte, 100.0)
+    assert put_sym == pytest.approx(call_sym)
+    assert put_sym > atm
+    # SKEW > 100 lifts OTM put IV above OTM call IV.
+    put_135 = strike_iv(atm, spot, spot * math.exp(-0.05), dte, 135.0)
+    call_135 = strike_iv(atm, spot, spot * math.exp(0.05), dte, 135.0)
+    assert put_135 > atm > call_135
+    # Higher SKEW steepens the put skew.
+    put_150 = strike_iv(atm, spot, spot * math.exp(-0.05), dte, 150.0)
+    assert put_150 > put_135
+    # Clamping prevents non-positive or absurd IV on extreme strikes.
+    far_call = strike_iv(atm, spot, spot * 2.0, dte, 180.0, min_iv=0.05, max_iv=2.0)
+    far_put = strike_iv(atm, spot, spot * 0.5, dte, 180.0, min_iv=0.05, max_iv=2.0)
+    assert 0.05 <= far_call <= 2.0
+    assert 0.05 <= far_put <= 2.0

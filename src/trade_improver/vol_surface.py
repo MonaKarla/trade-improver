@@ -114,3 +114,60 @@ def attach_vol_surface(
         coverage[symbol] = {"path": str(vol_paths[symbol]), **info}
     out["implied_volatility"] = out["cboe_vix"] / 100.0
     return out, coverage
+
+
+def skew_to_risk_neutral_skewness(skew_index: float) -> float:
+    """Invert Cboe's official definition SKEW = 100 - 10 * S.
+
+    Returns 30-day risk-neutral skewness S (0 when SKEW=100; negative when
+    SKEW > 100, e.g. S = -3.5 at SKEW = 135).
+    """
+    if not math.isfinite(skew_index) or skew_index <= 0:
+        raise ValueError(f"skew_index must be finite and positive, got {skew_index!r}")
+    return -(skew_index - 100.0) / 10.0
+
+
+def strike_iv(
+    atm_iv: float,
+    spot: float,
+    strike: float,
+    dte_days: float,
+    skew_index: float,
+    *,
+    skew_slope_scale: float = 0.25,
+    smile_curvature: float = 0.02,
+    min_iv: float = 0.05,
+    max_iv: float = 2.0,
+) -> float:
+    """Map ATM IV and Cboe SKEW to a strike-specific implied volatility.
+
+    Uses standardized log-moneyness z = ln(K / S) / (atm_iv * sqrt(T)) with
+    T = max(dte_days, 1) / 365 and a simple quadratic smile anchored to Cboe's
+    risk-neutral skewness S = -(SKEW - 100) / 10:
+
+        iv(K) = atm_iv * (1 + skew_slope_scale * (S / 6) * z + smile_curvature * z^2)
+
+    Why skew_slope_scale = 0.25: Cboe SKEW reflects tail skewness dominated by
+    deep OTM puts (typically S around -3 to -4), so raw S/6 overstates the
+    local ATM slope by ~3-4x. Scaling by 0.25 produces ~+3 vol points for a
+    1-sigma OTM put and ~-2 vol points for a 1-sigma OTM call when VIX=18 and
+    SKEW=135. The result is clamped to [min_iv, max_iv].
+    """
+    if not math.isfinite(atm_iv) or atm_iv <= 0:
+        raise ValueError(f"atm_iv must be finite and positive, got {atm_iv!r}")
+    if not math.isfinite(spot) or spot <= 0:
+        raise ValueError(f"spot must be finite and positive, got {spot!r}")
+    if not math.isfinite(strike) or strike <= 0:
+        raise ValueError(f"strike must be finite and positive, got {strike!r}")
+    if not math.isfinite(dte_days) or dte_days < 0:
+        raise ValueError(f"dte_days must be finite and non-negative, got {dte_days!r}")
+    if min_iv <= 0 or min_iv >= max_iv:
+        raise ValueError("Require 0 < min_iv < max_iv.")
+
+    rn_skew = skew_to_risk_neutral_skewness(skew_index)
+    years = max(dte_days, 1.0) / 365.0
+    z = math.log(strike / spot) / (atm_iv * math.sqrt(years))
+    # Cap standardized moneyness so extreme strikes stay well-behaved.
+    z = max(min(z, 6.0), -6.0)
+    multiplier = 1.0 + skew_slope_scale * (rn_skew / 6.0) * z + smile_curvature * (z * z)
+    return min(max(atm_iv * multiplier, min_iv), max_iv)
