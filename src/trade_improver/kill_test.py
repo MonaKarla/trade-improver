@@ -13,7 +13,9 @@ HONESTY
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+import json
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
 from math import sqrt
 
 import numpy as np
@@ -22,6 +24,8 @@ import pandas as pd
 from event_filter.events import CsvEventProvider
 from event_filter.modes import filter_for_mode
 from event_filter.pipeline import average_only
+
+from config.loader import load_settings, require
 
 from .actions import UNCHANGED, Action, Leg, Stage, Trade, enumerate_actions
 from .backtest import FINAL_EXIT
@@ -557,3 +561,255 @@ def evaluate_quantile(
         "top_policy_actions": {str(k): int(v) for k, v in pol_counts.items()},
         "wf_fixed_action_counts": {str(k): int(v) for k, v in wf_counts.items()},
     }
+
+
+
+@dataclass(frozen=True)
+class KillTestConfig:
+    feature_mode: str = "price_vol"
+    quantiles_percent: tuple[float, ...] = (1.0, 2.0, 5.0)
+    event_mode: str = "event_day"
+    events_path: str = "event_filter/data/us_macro_events.csv"
+    min_separation_trading_days: int = 20
+    min_history_days: int = 120
+    min_neighbours: int = 5
+    min_agreement: float = 0.5
+    use_scanner_filter: bool = True
+    bootstrap_samples: int = 5000
+    block_length: int = 20
+    confidence: float = 0.95
+    seed: int = 7
+    output_dir: str = "results/kill_test"
+
+
+DEFAULT_KILL_TEST = KillTestConfig()
+
+
+def load_kill_test_config(path: str | Path | None = None) -> KillTestConfig:
+    """Load config/kill_test.json with validation."""
+    def validate(c: dict) -> None:
+        require(c["feature_mode"] in ("price_vol", "price_only"),
+                "feature_mode must be 'price_vol' or 'price_only'")
+        require(c["event_mode"] in ("event_day", "event_window", "none"),
+                "event_mode must be 'event_day', 'event_window', or 'none'")
+        qs = c["quantiles_percent"]
+        require(isinstance(qs, list) and len(qs) > 0 and all(0 < float(q) < 100 for q in qs),
+                "quantiles_percent must be a non-empty list of values in (0, 100)")
+
+    raw = load_settings(
+        "kill_test",
+        {
+            "feature_mode": DEFAULT_KILL_TEST.feature_mode,
+            "quantiles_percent": list(DEFAULT_KILL_TEST.quantiles_percent),
+            "event_mode": DEFAULT_KILL_TEST.event_mode,
+            "events_path": DEFAULT_KILL_TEST.events_path,
+            "min_separation_trading_days": DEFAULT_KILL_TEST.min_separation_trading_days,
+            "min_history_days": DEFAULT_KILL_TEST.min_history_days,
+            "min_neighbours": DEFAULT_KILL_TEST.min_neighbours,
+            "min_agreement": DEFAULT_KILL_TEST.min_agreement,
+            "use_scanner_filter": DEFAULT_KILL_TEST.use_scanner_filter,
+            "bootstrap_samples": DEFAULT_KILL_TEST.bootstrap_samples,
+            "block_length": DEFAULT_KILL_TEST.block_length,
+            "confidence": DEFAULT_KILL_TEST.confidence,
+            "seed": DEFAULT_KILL_TEST.seed,
+            "output_dir": DEFAULT_KILL_TEST.output_dir,
+        },
+        path,
+        bounds={
+            "min_separation_trading_days": (1, 250),
+            "min_history_days": (20, 1000),
+            "min_neighbours": (1, 100),
+            "min_agreement": (0.0, 1.0),
+            "bootstrap_samples": (100, 100000),
+            "block_length": (1, 120),
+            "confidence": (0.5, 0.999),
+        },
+        validate=validate,
+    )
+    qs = tuple(float(q) for q in raw["quantiles_percent"])
+    if not qs or any(not (0.0 < q < 100.0) for q in qs):
+        raise ValueError(f"quantiles_percent must be non-empty values in (0, 100), got {qs!r}")
+    return KillTestConfig(
+        feature_mode=str(raw["feature_mode"]),
+        quantiles_percent=qs,
+        event_mode=str(raw["event_mode"]),
+        events_path=str(raw["events_path"]),
+        min_separation_trading_days=int(raw["min_separation_trading_days"]),
+        min_history_days=int(raw["min_history_days"]),
+        min_neighbours=int(raw["min_neighbours"]),
+        min_agreement=float(raw["min_agreement"]),
+        use_scanner_filter=bool(raw["use_scanner_filter"]),
+        bootstrap_samples=int(raw["bootstrap_samples"]),
+        block_length=int(raw["block_length"]),
+        confidence=float(raw["confidence"]),
+        seed=int(raw["seed"]),
+        output_dir=str(raw["output_dir"]),
+    )
+
+
+def run_kill_test(
+    config: KillTestConfig | None = None,
+    pricing_config: PricingConfig | None = None,
+    execution_config: ExecutionConfig | None = None,
+) -> dict:
+    """Run the full walk-forward kill test on real SPX + Cboe data across configured quantiles."""
+    cfg = config or load_kill_test_config()
+    pcfg = pricing_config or PricingConfig.from_config()
+
+    priced, features, weights, kept, meta = load_real_dataset(
+        feature_mode=cfg.feature_mode,
+        event_mode=cfg.event_mode,
+        events_path=cfg.events_path,
+        pricing_config=pcfg,
+    )
+    table = replay_action_grid(
+        priced,
+        features,
+        kept,
+        weights,
+        pricing_config=pcfg,
+        execution_config=execution_config,
+        use_scanner_filter=cfg.use_scanner_filter,
+    )
+    meta = {
+        **meta,
+        "events_path": cfg.events_path,
+        "candidate_days": len(table.positions),
+        "use_scanner_filter": cfg.use_scanner_filter,
+    }
+    per_quantile = [
+        evaluate_quantile(
+            table,
+            quantile_percent=q,
+            min_separation_trading_days=cfg.min_separation_trading_days,
+            min_history_days=cfg.min_history_days,
+            min_neighbours=cfg.min_neighbours,
+            min_agreement=cfg.min_agreement,
+            bootstrap_samples=cfg.bootstrap_samples,
+            block_length=cfg.block_length,
+            confidence=cfg.confidence,
+            seed=cfg.seed,
+        )
+        for q in cfg.quantiles_percent
+    ]
+    overall = (
+        "SURVIVED" if any(r["verdict"] == "SURVIVED" for r in per_quantile) else "KILLED"
+    )
+    return {
+        "overall_verdict": overall,
+        "dataset": {k: v for k, v in meta.items() if k != "candidate_positions"},
+        "config": asdict(cfg),
+        "pricing_config": asdict(pcfg),
+        "action_count": len(table.actions),
+        "results": per_quantile,
+    }
+
+
+def render_kill_test_markdown(summary: dict) -> str:
+    """Render a plain-spoken markdown report of the walk-forward kill test."""
+    ds = summary["dataset"]
+    cfg = summary["config"]
+    pcfg = summary["pricing_config"]
+    overall = summary["overall_verdict"]
+
+    lines = [
+        f"# Walk-Forward Kill Test — Verdict: {overall}",
+        "",
+        "## Verdict",
+        "",
+    ]
+    if overall == "KILLED":
+        qlist = ", ".join(f"{q:g}%" for q in cfg["quantiles_percent"])
+        lines.append(
+            f"**KILLED.** Across every tested similarity quantile ({qlist}), "
+            "the walk-forward neighbour-vote policy does **not** beat the walk-forward "
+            "best single fixed action outside the 95% moving-block bootstrap confidence interval."
+        )
+    else:
+        survived = ", ".join(
+            f"{r['quantile_percent']:g}%"
+            for r in summary["results"]
+            if r["verdict"] == "SURVIVED"
+        )
+        lines.append(
+            f"**SURVIVED** at q = {survived}: the neighbour-vote policy beat the "
+            "walk-forward best single fixed action with a strictly positive 95% "
+            "block-bootstrap lower bound."
+        )
+
+    lines.extend([
+        "",
+        "## Data & Pricer Setup",
+        "",
+        f"- **Market data**: `{ds['symbol']}` via `{ds['source']}` ({ds['loaded_days']} trading days, {ds['loaded_start']} to {ds['loaded_end']})",
+        f"- **Event filter**: `{ds['event_mode']}` using `{ds['events_path']}` ({ds['average_days']} average days, {ds['excluded_special']} special excluded; {ds['candidate_days']} candidate days after scanner filter={ds['use_scanner_filter']})",
+        f"- **Feature mode**: `{cfg['feature_mode']}` | **Action grid**: {summary['action_count']} entry actions",
+        f"- **Option pricer**: `{pcfg['model']}` (Cboe VIX9D/VIX/VIX3M ATM IV interpolated in total variance + SKEW quadratic smile, skew_slope_scale={pcfg['skew_slope_scale']}, smile_curvature={pcfg['smile_curvature']})",
+        f"- **Bid/ask spread**: half-spread {pcfg['half_spread_per_leg']} SPX pts/leg at reference vol {pcfg['reference_vol']} (vol multiplier={pcfg['spread_vol_multiplier']}; entry sells at bid / buys at ask, exit buys back at ask / sells at bid)",
+        f"- **Walk-forward rules**: strictly causal past pool with separation >= {cfg['min_separation_trading_days']} trading days (and resolved before test day), min history = {cfg['min_history_days']} days, abstain if < {cfg['min_neighbours']} neighbours or best action agreement <= {cfg['min_agreement']:.0%}",
+        f"- **Inference**: moving-block bootstrap ({cfg['bootstrap_samples']} resamples, block length = {cfg['block_length']} test days, {cfg['confidence']:.0%} CI)",
+        "",
+        "## Results by Similarity Quantile",
+        "",
+    ])
+
+    strategy_labels = [
+        ("neighbour_policy", "Neighbour policy (WF)"),
+        ("best_fixed_wf", "Best fixed action (WF)"),
+        ("raw", "Raw condor (unchanged)"),
+        ("random", "Random action"),
+        ("best_fixed_oracle", "Best fixed action (in-sample oracle*)"),
+    ]
+
+    for r in summary["results"]:
+        q = r["quantile_percent"]
+        ci_wf = r["diff_vs_best_fixed_wf"]
+        ci_raw = r["diff_vs_raw"]
+        oracle_act = r["strategies"]["best_fixed_oracle"]["oracle_action"]
+        lines.extend([
+            f"### q = {q:g}% — {r['verdict']}",
+            "",
+            f"Evaluated on **{r['test_days']}** out-of-sample candidate days ({r['test_start']} to {r['test_end']}). Median causal neighbours: **{r['median_neighbours']:.0f}**; abstained on {r['abstain_too_few_neighbours']} days (< {cfg['min_neighbours']} neighbours) and {r['abstain_no_agreed_improvement']} days (no agreed improvement).",
+            "",
+            "| Strategy | Trades | Mean P&L | Total P&L | Win rate | Max drawdown | % adjusted |",
+            "|---|---:|---:|---:|---:|---:|---:|",
+        ])
+        for key, label in strategy_labels:
+            m = r["strategies"][key]
+            name = f"{label} [`{oracle_act}`]" if key == "best_fixed_oracle" else label
+            lines.append(
+                f"| {name} | {m['trades']} | {m['mean_pnl']:+.3f} | {m['total_pnl']:+.2f} | "
+                f"{m['win_rate']:.1f}% | {m['max_drawdown']:.2f} | {m['pct_adjusted']:.1f}% |"
+            )
+        top_pol = ", ".join(f"`{k}` ({v})" for k, v in r["top_policy_actions"].items())
+        wf_picks = ", ".join(f"`{k}` ({v})" for k, v in r["wf_fixed_action_counts"].items())
+        lines.extend([
+            "",
+            f"- **Policy minus Best Fixed (WF)**: mean `{ci_wf['mean_diff']:+.3f}` pts, 95% block-bootstrap CI [`{ci_wf['ci_low']:+.3f}`, `{ci_wf['ci_high']:+.3f}`] -> **{r['verdict']}**",
+            f"- **Policy minus Raw**: mean `{ci_raw['mean_diff']:+.3f}` pts, 95% block-bootstrap CI [`{ci_raw['ci_low']:+.3f}`, `{ci_raw['ci_high']:+.3f}`]",
+            f"- **Top policy actions**: {top_pol}",
+            f"- **Walk-forward best-fixed picks**: {wf_picks}",
+            "",
+        ])
+
+    lines.extend([
+        "*Note: `Best fixed action (in-sample oracle*)` peeks at the full test window and is shown only as an upper-bound reference for a static rule; the kill criterion compares strictly against `Best fixed action (WF)`.*",
+        "",
+        "## Caveats",
+        "",
+        "- **Modeled option prices, not historical OPRA chains**: option marks come from Cboe VIX9D/VIX/VIX3M + SKEW smile + Black-Scholes with a vol-scaled half-spread, not real historical option quotes or intraday fills.",
+        "- **Overlapping holding periods**: iron condors are held up to 9 trading days, so adjacent test days share market moves. The 20-day moving-block bootstrap accounts for short-range autocorrelation, but total P&L assumes one full position per candidate day.",
+        "- **Sample size**: ~5 years of SPX data (~750 out-of-sample candidate days after the 120-day warm-up and event exclusion) covers one macro regime (2021-2026).",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+def save_kill_test(summary: dict, output_dir: str | Path | None = None) -> tuple[Path, Path]:
+    out = Path(output_dir or summary["config"]["output_dir"])
+    out.mkdir(parents=True, exist_ok=True)
+    md_path = out / "summary.md"
+    json_path = out / "summary.json"
+    md_path.write_text(render_kill_test_markdown(summary), encoding="utf-8")
+    json_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    return md_path, json_path

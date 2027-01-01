@@ -199,3 +199,54 @@ def test_max_drawdown_and_kill_verdicts():
     )
     assert res_planted["verdict"] == "SURVIVED"
     assert res_planted["diff_vs_best_fixed_wf"]["ci_low"] > 0.0
+
+
+def test_kill_test_config_and_markdown_render():
+    from trade_improver.kill_test import (
+        evaluate_quantile,
+        load_kill_test_config,
+        render_kill_test_markdown,
+    )
+
+    cfg = load_kill_test_config()
+    assert cfg.feature_mode == "price_vol"
+    assert cfg.quantiles_percent == (1.0, 2.0, 5.0)
+    assert cfg.block_length == 20
+
+    res = evaluate_quantile(
+        _synthetic_replay(n=180, seed=5),
+        quantile_percent=2.0,
+        min_history_days=50,
+        bootstrap_samples=300,
+        block_length=10,
+        seed=7,
+    )
+    summary = {
+        "overall_verdict": res["verdict"],
+        "dataset": {
+            "symbol": "SPX",
+            "source": "stooq",
+            "loaded_days": 180,
+            "loaded_start": "2022-01-03",
+            "loaded_end": "2022-09-09",
+            "event_mode": "event_day",
+            "events_path": "event_filter/data/us_macro_events.csv",
+            "average_days": 160,
+            "excluded_special": 20,
+            "candidate_days": 140,
+            "use_scanner_filter": True,
+        },
+        "config": {"quantiles_percent": [2.0], "feature_mode": "price_vol",
+                   "min_separation_trading_days": 20, "min_history_days": 50,
+                   "min_neighbours": 5, "min_agreement": 0.5,
+                   "bootstrap_samples": 300, "block_length": 10, "confidence": 0.95},
+        "pricing_config": {"model": "vix_surface", "skew_slope_scale": 0.25, "smile_curvature": 0.02,
+                           "half_spread_per_leg": 0.1, "reference_vol": 0.15,
+                           "spread_vol_multiplier": 1.0},
+        "action_count": 3,
+        "results": [res],
+    }
+    md = render_kill_test_markdown(summary)
+    assert "Verdict:" in md
+    assert "Best fixed action (WF)" in md
+    assert "in-sample oracle" in md

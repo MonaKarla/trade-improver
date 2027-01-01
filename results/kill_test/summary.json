@@ -1,0 +1,349 @@
+{
+  "overall_verdict": "KILLED",
+  "dataset": {
+    "symbol": "^GSPC",
+    "source": "S&P 500 index (^GSPC) daily OHLCV from Yahoo Finance chart API, data/historical/spx_daily.csv (Stooq CSV download was behind a browser check)",
+    "loaded_days": 1338,
+    "loaded_start": "2021-08-31",
+    "loaded_end": "2026-12-29",
+    "average_days": 1130,
+    "excluded_special": 159,
+    "event_mode": "event_day",
+    "feature_mode": "price_vol",
+    "pricing_model": "vix_surface",
+    "surface_coverage": {
+      "VIX9D": {
+        "path": "data/historical/cboe_VIX9D_History.csv",
+        "source_start": "2011-01-04",
+        "source_end": "2026-12-31",
+        "source_rows": 4022,
+        "market_days": 1338,
+        "same_day": 1338,
+        "forward_filled_dates": [],
+        "missing_days": 0
+      },
+      "VIX": {
+        "path": "data/historical/cboe_VIX_History.csv",
+        "source_start": "1990-01-02",
+        "source_end": "2026-12-31",
+        "source_rows": 9349,
+        "market_days": 1338,
+        "same_day": 1338,
+        "forward_filled_dates": [],
+        "missing_days": 0
+      },
+      "VIX3M": {
+        "path": "data/historical/cboe_VIX3M_History.csv",
+        "source_start": "2009-09-18",
+        "source_end": "2026-12-31",
+        "source_rows": 4348,
+        "market_days": 1338,
+        "same_day": 1338,
+        "forward_filled_dates": [],
+        "missing_days": 0
+      },
+      "SKEW": {
+        "path": "data/historical/cboe_SKEW_History.csv",
+        "source_start": "1990-01-02",
+        "source_end": "2026-12-31",
+        "source_rows": 9302,
+        "market_days": 1338,
+        "same_day": 1337,
+        "forward_filled_dates": [
+          "2024-11-29"
+        ],
+        "missing_days": 0
+      }
+    },
+    "events_path": "event_filter/data/us_macro_events.csv",
+    "candidate_days": 865,
+    "use_scanner_filter": true
+  },
+  "config": {
+    "feature_mode": "price_vol",
+    "quantiles_percent": [
+      1.0,
+      2.0,
+      5.0
+    ],
+    "event_mode": "event_day",
+    "events_path": "event_filter/data/us_macro_events.csv",
+    "min_separation_trading_days": 20,
+    "min_history_days": 120,
+    "min_neighbours": 5,
+    "min_agreement": 0.5,
+    "use_scanner_filter": true,
+    "bootstrap_samples": 5000,
+    "block_length": 20,
+    "confidence": 0.95,
+    "seed": 7,
+    "output_dir": "results/kill_test"
+  },
+  "pricing_config": {
+    "model": "vix_surface",
+    "half_spread_per_leg": 0.1,
+    "spread_vol_multiplier": 1.0,
+    "reference_vol": 0.15,
+    "skew_slope_scale": 0.25,
+    "smile_curvature": 0.02,
+    "min_iv": 0.05,
+    "max_iv": 2.0,
+    "volatility_paths": {
+      "VIX": "data/historical/cboe_VIX_History.csv",
+      "VIX9D": "data/historical/cboe_VIX9D_History.csv",
+      "VIX3M": "data/historical/cboe_VIX3M_History.csv",
+      "SKEW": "data/historical/cboe_SKEW_History.csv"
+    },
+    "missing_data": "forward_fill",
+    "max_fill_calendar_days": 5
+  },
+  "action_count": 27,
+  "results": [
+    {
+      "quantile_percent": 1.0,
+      "test_days": 735,
+      "test_start": "2022-12-06",
+      "test_end": "2026-12-08",
+      "median_neighbours": 0.0,
+      "abstain_too_few_neighbours": 568,
+      "abstain_no_agreed_improvement": 16,
+      "strategies": {
+        "neighbour_policy": {
+          "trades": 735,
+          "mean_pnl": 0.8736863024269939,
+          "total_pnl": 642.1594322838405,
+          "win_rate": 66.66666666666666,
+          "max_drawdown": 204.49472545882696,
+          "pct_adjusted": 20.54421768707483
+        },
+        "raw": {
+          "trades": 735,
+          "mean_pnl": 0.9549680137281216,
+          "total_pnl": 701.9014900901693,
+          "win_rate": 69.65986394557822,
+          "max_drawdown": 193.94112169508554,
+          "pct_adjusted": 0.0
+        },
+        "best_fixed_wf": {
+          "trades": 735,
+          "mean_pnl": 0.9040050636913921,
+          "total_pnl": 664.4437218131732,
+          "win_rate": 67.61904761904762,
+          "max_drawdown": 200.1039857979757,
+          "pct_adjusted": 99.45578231292517
+        },
+        "best_fixed_oracle": {
+          "trades": 735,
+          "mean_pnl": 0.9994233977788372,
+          "total_pnl": 734.5761973674453,
+          "win_rate": 70.20408163265306,
+          "max_drawdown": 200.10398579797578,
+          "pct_adjusted": 100.0,
+          "oracle_action": "strike_up"
+        },
+        "random": {
+          "trades": 735,
+          "mean_pnl": 0.34400123772816127,
+          "total_pnl": 252.84090973019852,
+          "win_rate": 31.020408163265305,
+          "max_drawdown": 123.31475102486847,
+          "pct_adjusted": 96.87074829931973
+        }
+      },
+      "diff_vs_best_fixed_wf": {
+        "mean_diff": -0.030318761264398128,
+        "ci_low": -0.16363936626379008,
+        "ci_high": 0.04009264659482409,
+        "block_length": 20,
+        "bootstrap_samples": 5000,
+        "confidence": 0.95
+      },
+      "diff_vs_raw": {
+        "mean_diff": -0.08128171130112755,
+        "ci_low": -0.14099932100340704,
+        "ci_high": -0.028796415419071388,
+        "block_length": 20,
+        "bootstrap_samples": 5000,
+        "confidence": 0.95
+      },
+      "verdict": "KILLED",
+      "top_policy_actions": {
+        "unchanged": 584,
+        "strike_up": 63,
+        "strike_down": 35,
+        "wait_2d+lower_limit+strike_down": 7,
+        "wait_1d+strike_up": 6
+      },
+      "wf_fixed_action_counts": {
+        "strike_up": 617,
+        "strike_down": 97,
+        "wait_2d+raise_limit": 17,
+        "unchanged": 4
+      }
+    },
+    {
+      "quantile_percent": 2.0,
+      "test_days": 735,
+      "test_start": "2022-12-06",
+      "test_end": "2026-12-08",
+      "median_neighbours": 3.0,
+      "abstain_too_few_neighbours": 433,
+      "abstain_no_agreed_improvement": 26,
+      "strategies": {
+        "neighbour_policy": {
+          "trades": 735,
+          "mean_pnl": 0.8285743914641791,
+          "total_pnl": 609.0021777261717,
+          "win_rate": 62.04081632653061,
+          "max_drawdown": 193.94112169508554,
+          "pct_adjusted": 37.55102040816327
+        },
+        "raw": {
+          "trades": 735,
+          "mean_pnl": 0.9549680137281216,
+          "total_pnl": 701.9014900901693,
+          "win_rate": 69.65986394557822,
+          "max_drawdown": 193.94112169508554,
+          "pct_adjusted": 0.0
+        },
+        "best_fixed_wf": {
+          "trades": 735,
+          "mean_pnl": 0.9040050636913921,
+          "total_pnl": 664.4437218131732,
+          "win_rate": 67.61904761904762,
+          "max_drawdown": 200.1039857979757,
+          "pct_adjusted": 99.45578231292517
+        },
+        "best_fixed_oracle": {
+          "trades": 735,
+          "mean_pnl": 0.9994233977788372,
+          "total_pnl": 734.5761973674453,
+          "win_rate": 70.20408163265306,
+          "max_drawdown": 200.10398579797578,
+          "pct_adjusted": 100.0,
+          "oracle_action": "strike_up"
+        },
+        "random": {
+          "trades": 735,
+          "mean_pnl": 0.34400123772816127,
+          "total_pnl": 252.84090973019852,
+          "win_rate": 31.020408163265305,
+          "max_drawdown": 123.31475102486847,
+          "pct_adjusted": 96.87074829931973
+        }
+      },
+      "diff_vs_best_fixed_wf": {
+        "mean_diff": -0.07543067222721295,
+        "ci_low": -0.296081237291359,
+        "ci_high": 0.04648056973087153,
+        "block_length": 20,
+        "bootstrap_samples": 5000,
+        "confidence": 0.95
+      },
+      "diff_vs_raw": {
+        "mean_diff": -0.12639362226394232,
+        "ci_low": -0.2867127864392811,
+        "ci_high": 0.010586762743010679,
+        "block_length": 20,
+        "bootstrap_samples": 5000,
+        "confidence": 0.95
+      },
+      "verdict": "KILLED",
+      "top_policy_actions": {
+        "unchanged": 459,
+        "strike_up": 120,
+        "strike_down": 36,
+        "wait_1d+lower_limit+strike_up": 15,
+        "lower_limit+strike_up": 14
+      },
+      "wf_fixed_action_counts": {
+        "strike_up": 617,
+        "strike_down": 97,
+        "wait_2d+raise_limit": 17,
+        "unchanged": 4
+      }
+    },
+    {
+      "quantile_percent": 5.0,
+      "test_days": 735,
+      "test_start": "2022-12-06",
+      "test_end": "2026-12-08",
+      "median_neighbours": 14.0,
+      "abstain_too_few_neighbours": 192,
+      "abstain_no_agreed_improvement": 43,
+      "strategies": {
+        "neighbour_policy": {
+          "trades": 735,
+          "mean_pnl": 0.7391563645867111,
+          "total_pnl": 543.2799279712326,
+          "win_rate": 55.23809523809524,
+          "max_drawdown": 200.15085558636656,
+          "pct_adjusted": 68.02721088435374
+        },
+        "raw": {
+          "trades": 735,
+          "mean_pnl": 0.9549680137281216,
+          "total_pnl": 701.9014900901693,
+          "win_rate": 69.65986394557822,
+          "max_drawdown": 193.94112169508554,
+          "pct_adjusted": 0.0
+        },
+        "best_fixed_wf": {
+          "trades": 735,
+          "mean_pnl": 0.9040050636913921,
+          "total_pnl": 664.4437218131732,
+          "win_rate": 67.61904761904762,
+          "max_drawdown": 200.1039857979757,
+          "pct_adjusted": 99.45578231292517
+        },
+        "best_fixed_oracle": {
+          "trades": 735,
+          "mean_pnl": 0.9994233977788372,
+          "total_pnl": 734.5761973674453,
+          "win_rate": 70.20408163265306,
+          "max_drawdown": 200.10398579797578,
+          "pct_adjusted": 100.0,
+          "oracle_action": "strike_up"
+        },
+        "random": {
+          "trades": 735,
+          "mean_pnl": 0.34400123772816127,
+          "total_pnl": 252.84090973019852,
+          "win_rate": 31.020408163265305,
+          "max_drawdown": 123.31475102486847,
+          "pct_adjusted": 96.87074829931973
+        }
+      },
+      "diff_vs_best_fixed_wf": {
+        "mean_diff": -0.16484869910468083,
+        "ci_low": -0.44112739695376296,
+        "ci_high": 0.022644275942323593,
+        "block_length": 20,
+        "bootstrap_samples": 5000,
+        "confidence": 0.95
+      },
+      "diff_vs_raw": {
+        "mean_diff": -0.2158116491414103,
+        "ci_low": -0.4528860182342353,
+        "ci_high": 0.010052131996040497,
+        "block_length": 20,
+        "bootstrap_samples": 5000,
+        "confidence": 0.95
+      },
+      "verdict": "KILLED",
+      "top_policy_actions": {
+        "strike_up": 242,
+        "unchanged": 235,
+        "strike_down": 40,
+        "lower_limit+strike_up": 23,
+        "wait_1d+lower_limit+strike_up": 23
+      },
+      "wf_fixed_action_counts": {
+        "strike_up": 617,
+        "strike_down": 97,
+        "wait_2d+raise_limit": 17,
+        "unchanged": 4
+      }
+    }
+  ]
+}

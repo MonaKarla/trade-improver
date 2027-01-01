@@ -1,0 +1,20 @@
+{
+  "feature_mode": "price_vol",
+  "quantiles_percent": [
+    1,
+    2,
+    5
+  ],
+  "event_mode": "event_day",
+  "events_path": "event_filter/data/us_macro_events.csv",
+  "min_separation_trading_days": 20,
+  "min_history_days": 120,
+  "min_neighbours": 5,
+  "min_agreement": 0.5,
+  "use_scanner_filter": true,
+  "bootstrap_samples": 5000,
+  "block_length": 20,
+  "confidence": 0.95,
+  "seed": 7,
+  "output_dir": "results/kill_test"
+}
